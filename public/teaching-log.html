@@ -23,6 +23,9 @@
     .ses .st { flex: 0 0 auto; text-align: right; }
     .ses.done { border-left-color: #198754; } .ses.todo { border-left-color: #dc3545; }
     .ses.future { border-left-color: #adb5bd; opacity: .75; } .ses.off { border-left-color: #adb5bd; background: var(--surface-2, #f4f6f5); }
+    .ses.opt { border-left-color: #0dcaf0; }
+    .pick-row { display: flex; gap: .6rem; align-items: center; padding: .45rem .2rem; border-bottom: 1px solid var(--border, #dfe9e2); }
+    .pick-row .form-check-input { flex: 0 0 auto; width: 1.25rem; height: 1.25rem; margin: 0; }
     .prog { height: .8rem; border-radius: 99px; background: var(--surface-2, #e9ecef); overflow: hidden; }
     .prog > div { height: 100%; background: var(--primary, #1d7a41); }
     .wk-nav { display: flex; align-items: center; gap: .4rem; }
@@ -91,6 +94,7 @@
         <div><span class="fw-bold" id="tName"></span> <span class="text-muted small" id="tStat"></span></div>
         <div class="d-flex flex-wrap gap-2">
           <button class="btn btn-sm btn-outline-danger" id="btnPending" onclick="showPending()" hidden></button>
+          <button class="btn btn-sm btn-outline-primary" id="btnPicks" onclick="openPicks()"><i class="bi bi-ui-checks me-1"></i>รายวิชาที่บันทึก</button>
           <div class="dropdown">
             <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"><i class="bi bi-printer me-1"></i>พิมพ์</button>
             <ul class="dropdown-menu dropdown-menu-end" id="printMenu"></ul>
@@ -104,7 +108,7 @@
       <button class="btn btn-outline-secondary" onclick="moveWeek(-1)" aria-label="สัปดาห์ก่อน"><i class="bi bi-chevron-left"></i></button>
       <select class="form-select" id="week" onchange="loadWeek()"></select>
       <button class="btn btn-outline-secondary" onclick="moveWeek(1)" aria-label="สัปดาห์ถัดไป"><i class="bi bi-chevron-right"></i></button>
-      <button class="btn btn-link btn-sm px-1" onclick="goToday()">สัปดาห์นี้</button>
+      <button class="btn btn-outline-primary" onclick="goToday()" title="กลับไปสัปดาห์นี้" aria-label="สัปดาห์นี้"><i class="bi bi-calendar-check"></i></button>
     </div>
     <div id="ackBox"></div>
     <div id="sessions"></div>
@@ -117,7 +121,7 @@
         <label class="form-label small mb-1">ช่วงเวลา</label>
         <select class="form-select" id="range" onchange="loadSummary()"></select>
       </div>
-      <a class="btn btn-outline-secondary ms-auto" id="btnPrintSum" target="_blank"><i class="bi bi-printer me-1"></i>พิมพ์ใบสรุป</a>
+      <a class="btn btn-outline-secondary ms-auto" id="btnPrintSum" target="_blank"><i class="bi bi-printer me-1"></i>พิมพ์รายงานเสนอผู้บริหาร</a>
     </div>
     <div id="sumBody"></div>
   </div>
@@ -160,6 +164,24 @@
   </div>
 </div>
 
+<!-- เลือกรายวิชาที่บันทึก -->
+<div class="modal fade" id="picksModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">เลือกรายวิชาที่บันทึกหลังสอน</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <p class="small text-muted mb-2">ติ๊กเฉพาะรายวิชาที่จัดทำแผนการจัดการเรียนรู้ ระบบจะดึงวัน เดือน ปี คาบ และชั้นที่สอนจากตารางสอนให้ทุกครั้ง
+          รายวิชาที่ไม่ได้ติ๊กจะไม่ขึ้นในรายการและไม่นับว่าค้าง</p>
+        <div id="picksBody"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary" onclick="savePicks()"><i class="bi bi-check2 me-1"></i>บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- รับทราบ -->
 <div class="modal fade" id="ackModal" tabindex="-1">
   <div class="modal-dialog">
@@ -196,6 +218,8 @@ const api = (url, opt = {}) => apiFetch(url, LINK ? { ...opt, headers: { ...(opt
 const DAYS_TH = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const dShort = s => { const [y, m, d] = s.split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
+const dRange = s => { const a = dShort(s), b = dShort(addDays(s, 4));               // 9–13 พ.ย. 69 (เดือนเดียวกันย่อให้สั้น)
+  return a.split(' ').slice(1).join(' ') === b.split(' ').slice(1).join(' ') ? `${a.split(' ')[0]}–${b}` : `${a} – ${b}`; };
 const dowOf = s => { const d = new Date(s + 'T00:00:00').getDay(); return d === 0 ? 7 : d; };
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return isoLocal(d); };
 const pctOf = (n, t) => t ? (n * 100 / t).toFixed(2) : '';
@@ -214,7 +238,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (!META.term.name) return fail('ยังไม่มีภาคเรียนในตารางสอน');
   $('termLabel').textContent = `ภาคเรียนที่ ${META.term.name}`;
   if (LINK) $('subtitle').textContent = `ครู${META.me.name} · กรอกผ่านลิงก์ส่วนตัว ไม่ต้องล็อกอิน`;
-  $('week').innerHTML = META.weeks.map(w => `<option value="${w.start}">สัปดาห์ที่ ${w.no} (${dShort(w.start)} – ${dShort(addDays(w.start, 4))})</option>`).join('');
+  $('week').innerHTML = META.weeks.map(w => `<option value="${w.start}">สัปดาห์ที่ ${w.no} (${dRange(w.start)})</option>`).join('');
   if (META.me.manage) {
     $('tabs').hidden = $('teacherWrap').hidden = false;
     $('teacher').innerHTML = META.teachers.map(t => `<option value="${t.id}">ครู${esc(t.name)}</option>`).join('');
@@ -269,11 +293,30 @@ async function loadWeek() {
   $('btnPending').innerHTML = `<i class="bi bi-exclamation-circle me-1"></i>ค้าง ${w.pending_count} ครั้ง`;
   const pk = LINK ? `&k=${LINK}` : '';
   $('printMenu').innerHTML =
-    `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&start=${w.start}${tq()}${pk}"><i class="bi bi-table me-2"></i>สัปดาห์นี้ (ตารางสรุป)</a></li>
-     <li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&full=1&start=${w.start}${tq()}${pk}"><i class="bi bi-file-text me-2"></i>สัปดาห์นี้ (แบบเต็มรายครั้ง)</a></li>
-     ${w.lessons.length ? '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">เล่มรายวิชาทั้งภาคเรียน (แนบท้ายแผน)</h6></li>' : ''}` +
-    w.lessons.map(l => `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=lesson&lesson_id=${l.id}${tq()}${pk}">${esc(l.code)} ${esc(l.class_label)}</a></li>`).join('');
+    `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&start=${w.start}${tq()}${pk}"><i class="bi bi-file-text me-2"></i>สัปดาห์นี้ (แบบฟอร์มคาบละหน้า)</a></li>
+     <li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&table=1&start=${w.start}${tq()}${pk}"><i class="bi bi-table me-2"></i>สัปดาห์นี้ (ตารางสรุปแนวนอน)</a></li>
+     ${w.lessons.some(l => l.picked) ? '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">เล่มรายวิชาทั้งภาคเรียน (คาบละหน้า แนบท้ายแผน)</h6></li>' : ''}` +
+    w.lessons.filter(l => l.picked).map(l => `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=lesson&lesson_id=${l.id}${tq()}${pk}">${esc(l.code)} ${esc(l.class_label)}</a></li>`).join('');
+  const np = w.lessons.filter(l => l.picked).length;
+  $('btnPicks').innerHTML = `<i class="bi bi-ui-checks me-1"></i>รายวิชาที่บันทึก ${np}/${w.lessons.length}`;
   renderAck(); renderSessions();
+}
+
+// ── เลือกรายวิชาที่บันทึก (วิชาที่จัดทำแผน) ─────────────────────
+function openPicks() {
+  $('picksBody').innerHTML = WEEK.lessons.map(l => `<label class="pick-row">
+      <input class="form-check-input" type="checkbox" value="${l.id}" ${l.picked ? 'checked' : ''}>
+      <span><b>${esc(l.code)}</b> ${esc(l.title)} <span class="badge text-bg-light border">${esc(l.class_label)}</span>
+        <span class="small text-muted">${l.per_week} คาบ/สัปดาห์</span></span></label>`).join('')
+    || '<div class="text-muted">ไม่มีรายวิชาในตารางสอน</div>';
+  modal('picksModal').show();
+}
+async function savePicks() {
+  const ids = [...$('picksBody').querySelectorAll('input:checked')].map(i => Number(i.value));
+  try {
+    const r = await api('/api/tl/picks', { method: 'PUT', body: JSON.stringify({ lesson_ids: ids, teacher_id: tid() }) });
+    showToast(r.message); modal('picksModal').hide(); loadWeek();
+  } catch (e) { showToast(e.message, 'danger'); }
 }
 
 function renderAck() {
@@ -295,7 +338,7 @@ function renderAck() {
 
 const ST = {
   done: ['bg-success', 'บันทึกแล้ว'], todo: ['bg-danger', 'ยังไม่บันทึก'],
-  future: ['bg-secondary', 'ยังไม่ถึงวัน'], off: ['bg-secondary', 'ไม่ได้สอน'],
+  future: ['bg-secondary', 'ยังไม่ถึงวัน'], off: ['bg-secondary', 'ไม่ได้สอน'], opt: ['bg-info text-dark', 'บันทึกได้'],
 };
 function sesRow(s, withDate) {
   const [cls, label] = ST[s.state];
@@ -395,12 +438,12 @@ async function openLog(date, lessonId, pf) {
     <textarea class="form-control mt-2" id="f_problem_other" rows="2" maxlength="600" placeholder="อื่น ๆ (ถ้ามี)" ${dis}>${esc(L.problem_other || '')}</textarea>
 
     <div class="sec">4. ข้อเสนอแนะ / แนวทางแก้ไข</div>
-    <label class="form-label small mb-1">ควรนำแผนไปปรับปรุง เรื่อง</label>
+    <label class="form-label small mb-1">ควรปรับแผน เรื่อง</label>
     <textarea class="form-control mb-2" id="f_improve" rows="2" maxlength="600" ${dis}>${esc(L.improve || '')}</textarea>
     <label class="form-label small mb-1">แนวทางแก้ไขนักเรียนที่ไม่ผ่านการประเมิน</label>
     <textarea class="form-control" id="f_remedy" rows="2" maxlength="600" ${dis}>${esc(L.remedy || '')}</textarea>
     <div class="form-text">เว้นว่างทั้งสองช่อง = ไม่มีข้อเสนอแนะ</div>
-    ${d.log ? `<div class="small text-muted mt-3">บันทึกโดย ครู${esc(L.teacher_name)} · ล่าสุด ${dShort(L.updated_at.slice(0, 10))} ${L.updated_at.slice(11, 16)} น.</div>` : ''}`;
+    ${d.log ? `<div class="small text-muted mt-3">บันทึกโดย ครู${esc(L.teacher_name)}</div>` : ''}`;
   $('mFoot').innerHTML = ro
     ? '<button class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>'
     : `${d.log ? '<button class="btn btn-outline-danger me-auto" onclick="delLog()"><i class="bi bi-trash me-1"></i>ลบ</button>' : ''}
@@ -501,6 +544,9 @@ async function loadSummary() {
       `<div><span class="text-muted">${dShort(x.date)} คาบ ${esc(x.period)} · ${esc(x.code)} ${esc(x.class_label)} · ครู${esc(x.teacher)}</span><br>${fmt(x)}</div>`).join('')
       : '<div class="text-muted border-0">ไม่มี</div>'}</div></div></div>`;
   $('sumBody').innerHTML = `
+    <div class="alert alert-light border small py-2"><i class="bi bi-diagram-3 me-1"></i>เส้นทางรายงาน:
+      <b>${esc(s.signers.academic.title)}</b> (ผู้รายงาน) → <b>${esc(s.signers.deputy.title.replace(s.school, ''))}</b> → <b>ผู้อำนวยการโรงเรียน</b>
+      · กด "พิมพ์ใบสรุป" เพื่อพิมพ์รายงานเสนอผู้บริหาร (แก้ความเห็นผู้รายงานบนหน้าพิมพ์ได้ก่อนพิมพ์)</div>
     <div class="stat-row mb-3">
       <div class="stat-box"><b>${T.should}</b><span>ครั้งที่ต้องบันทึก</span></div>
       <div class="stat-box"><b class="text-success">${T.done}</b><span>บันทึกแล้ว</span></div>
@@ -509,15 +555,14 @@ async function loadSummary() {
       <div class="stat-box"><b>${T.complete}/${T.teachers}</b><span>ครูที่บันทึกครบ</span></div>
     </div>
     <div class="small text-muted mb-2">ข้อมูล ${dShort(s.start)} – ${dShort(s.end)} (นับเฉพาะคาบที่ถึงวันสอนแล้ว ไม่นับวันหยุดและคาบที่ครูลาโดยไม่มีผู้สอนแทน) ·
-      กดตัวเลขในช่องสัปดาห์เพื่อเปิดดูบันทึกและรับทราบ · <i class="bi bi-check2-circle"></i> = รับทราบแล้ว</div>
+      นับเฉพาะรายวิชาที่ครูเลือกบันทึก (คาบสอนแทนไม่บังคับ) · กดตัวเลขในช่องสัปดาห์เพื่อเปิดดูบันทึกและรับทราบ · <i class="bi bi-check2-circle"></i> = รับทราบแล้ว</div>
     <div class="card mb-3"><div class="table-responsive"><table class="table table-sm mb-0" id="sumTable">
       <thead><tr><th class="nm">ครูผู้สอน</th><th>ต้องบันทึก</th><th>บันทึกแล้ว</th><th>ค้าง</th><th>ร้อยละ</th>
-        <th title="สอนไม่ได้ตามแผน">ไม่ตามแผน</th>${s.weeks.map(w => `<th title="${dShort(w.start)} – ${dShort(addDays(w.start, 4))}">ส.${w.no}</th>`).join('')}<th>บันทึกล่าสุด</th></tr></thead>
+        <th title="สอนไม่ได้ตามแผน">ไม่ตามแผน</th>${s.weeks.map(w => `<th title="${dShort(w.start)} – ${dShort(addDays(w.start, 4))}">ส.${w.no}</th>`).join('')}</tr></thead>
       <tbody>${s.teachers.map(t => `<tr>
         <td class="nm">ครู${esc(t.name)}</td><td>${t.should}</td><td>${t.done}</td>
         <td class="${t.pending ? 'text-danger fw-bold' : ''}">${t.pending}</td><td>${t.percent ?? '–'}</td><td>${t.notplan || ''}</td>
-        ${s.weeks.map(w => `<td>${cell(t, w)}</td>`).join('')}
-        <td class="small text-muted">${t.last_at ? dShort(t.last_at.slice(0, 10)) : '–'}</td></tr>`).join('')}</tbody>
+        ${s.weeks.map(w => `<td>${cell(t, w)}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div></div>
     <div class="row g-3">
       <div class="col-lg-6"><div class="card h-100"><div class="card-header">ปัญหาและอุปสรรคที่พบ (จาก ${T.logs} บันทึก)</div><div class="card-body">

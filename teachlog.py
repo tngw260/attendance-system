@@ -21,6 +21,8 @@
   tl_logs   บันทึก 1 ครั้งที่สอน (date + lesson_id + period_from ไม่ซ้ำ) เก็บรหัสวิชา/ชั้นไว้ด้วย → ประวัติไม่หายเมื่อแก้ตาราง
   tl_acks   ฝ่ายวิชาการรับทราบ รายครู-รายสัปดาห์ (week = วันจันทร์ของสัปดาห์) + ข้อเสนอแนะ · รับทราบแล้วครูแก้ไม่ได้
   tl_links  ลิงก์ส่วนตัวรายครู /tl/<รหัส> — ครูที่ยังไม่มีบัญชีใช้กรอกของตัวเองได้โดยไม่ต้องล็อกอิน
+  tl_picks  รายวิชาที่ครูเลือกบันทึก (วิชาที่จัดทำแผน) รายภาคเรียน — ไม่มีแถว = ทุกรายวิชา
+            คาบที่ "ต้องบันทึก" = คาบของตัวเอง (own) ในรายวิชาที่เลือก · คาบสอนแทน/แลกคาบ บันทึกได้แต่ไม่บังคับ
 
 สิทธิ์: ครู = ของตัวเอง (บัญชีที่ผูกกับครูในตารางสอน หรือลิงก์ส่วนตัว) · แอดมิน + ผู้ช่วยจัดตาราง = ดูทุกคน รับทราบ ออกลิงก์ พิมพ์สรุป
 """
@@ -82,6 +84,13 @@ CREATE TABLE IF NOT EXISTS tl_links (
     revoked_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_tl_links_teacher ON tl_links(teacher_id);
+CREATE TABLE IF NOT EXISTS tl_picks (
+    teacher_id  INTEGER NOT NULL,
+    term        TEXT NOT NULL,
+    lesson_ids  TEXT NOT NULL DEFAULT '[]',  -- รายวิชาที่ครูจัดทำแผน/เลือกบันทึกหลังสอน (ไม่มีแถว = ทุกรายวิชา)
+    updated_at  TEXT,
+    PRIMARY KEY (teacher_id, term)
+);
 """
 
 PROBLEMS = [                                     # ข้อ 3 ของแบบฟอร์ม (ลำดับตามแบบ)
@@ -336,19 +345,44 @@ def init(app, get_db, login_required, current_user, get_settings):
         q = 'SELECT * FROM tl_acks' + (' WHERE teacher_id=?' if tid else '')
         return {(r['teacher_id'], r['week']): dict(r) for r in con.execute(q, (tid,) if tid else ())}
 
-    def state_of(s, log, t):
-        """สถานะของครั้งที่สอน: done / todo (ถึงวันแล้วยังไม่บันทึก) / future"""
-        return 'done' if log else 'todo' if s['date'] <= t else 'future'
+    def picks_of(con, term):
+        """{ครู: set(lesson_id)} เฉพาะครูที่เลือกรายวิชาไว้แล้ว (ครูที่ไม่อยู่ในนี้ = ทุกรายวิชา)"""
+        return {r['teacher_id']: set(jl(r['lesson_ids'], [])) for r in con.execute('SELECT * FROM tl_picks WHERE term=?', (term,))}
 
-    def brief(s, log, tid, t):
+    def needs(x, tid, picks):
+        """ครู tid ต้องบันทึกครั้งนี้ไหม: คาบของตัวเองในรายวิชาที่เลือก (สอนแทน/แลกคาบ = ไม่บังคับ)"""
+        return tid in x['teachers'] and x['kind'] == 'own' and (tid not in picks or x['lesson_id'] in picks[tid])
+
+    def picked(x, tid, picks):
+        return tid not in picks or x['lesson_id'] in picks[tid]
+
+    def teacher_lessons(con, tid, term):
+        """รายวิชาของครูในตารางสอนภาคเรียนนั้น [{id, code, title, class_label, per_week}]"""
+        cfg = con.execute('SELECT config FROM tt_terms WHERE name=?', (term,)).fetchone()
+        one_room = all(c.endswith('/1') for c in jl(cfg['config'], {}).get('classes', [])) if cfg else False
+        subj = {r['code']: r['name'] or '' for r in con.execute('SELECT code, name FROM tt_subjects')}
+        out = []
+        for l in con.execute("SELECT l.* FROM tt_lessons l JOIN tt_terms t ON t.id=l.term_id "
+                             "WHERE t.name=? AND l.kind='subject' AND l.code<>'' ORDER BY l.id", (term,)):
+            if tid in jl(l['teacher_ids'], []):
+                cls = ', '.join('ม.' + (c.split('/')[0] if one_room else c) for c in jl(l['classes'], []))
+                out.append(dict(id=l['id'], code=l['code'], title=l['title'] or subj.get(l['code'], ''), per_week=l['per_week'],
+                                class_label=cls + (f" ({l['track']})" if l['track'] else '')))
+        return sorted(out, key=lambda v: (v['class_label'], v['code']))
+
+    def state_of(s, log, t, need=True):
+        """สถานะของครั้งที่สอน: done / todo (ถึงวันแล้วยังไม่บันทึก) / opt (ไม่บังคับ ยังไม่บันทึก) / future"""
+        return 'done' if log else 'future' if s['date'] > t else 'todo' if need else 'opt'
+
+    def brief(s, log, tid, t, need=True):
         """ครั้งที่สอน 1 แถวสำหรับหน้ารายการ (มุมมองของครู tid)"""
         mine = tid in s['teachers']
         d = {k: s[k] for k in ('key', 'date', 'wd', 'lesson_id', 'pf', 'pt', 'period', 'time', 'code', 'title',
                                'class_label', 'kind', 'holiday')}
-        d['mine'] = mine
+        d['mine'], d['need'] = mine, need
         if mine:
-            d['state'] = state_of(s, log, t)
-            d['note'] = KIND_LABEL.get(s['kind'], '')
+            d['state'] = state_of(s, log, t, need)
+            d['note'] = KIND_LABEL.get(s['kind'], '') + ('' if need or s['kind'] == 'own' else ' (ไม่บังคับ)')
         else:                                     # คาบของตัวเองที่ไม่ได้สอนเอง
             d['state'] = 'off'
             d['note'] = s['excuse'] or ' '.join('ครู' + n for n in s['teacher_names']) + (' มาสอนคืน (แลกคาบ)' if s['kind'] == 'swap' else ' สอนแทน')
@@ -395,10 +429,29 @@ def init(app, get_db, login_required, current_user, get_settings):
             return tok
         return row['token']
 
+    def full_name(con, tid, settings):
+        """ชื่อครูพร้อมคำนำหน้าสำหรับช่องลงนาม: บัญชีที่ผูกไว้ → รายชื่อครูที่ปรึกษา (ใบรายชื่อนักเรียน) → ชื่อในตารางสอน"""
+        r = con.execute('SELECT t.name, u.full_name FROM tt_teachers t LEFT JOIN users u ON u.id=t.user_id WHERE t.id=?', (tid,)).fetchone()
+        if not r:
+            return ''
+        if r['full_name'] and r['full_name'] != 'ผู้ดูแลระบบ':
+            return r['full_name']
+        name = re.sub(r'^(รอง|ครู)\s*', '', r['name'])
+        first = name.split()[0] if name.split() else ''
+        try:
+            from classlist import DEFAULT_ADVISORS
+        except ImportError:
+            DEFAULT_ADVISORS = {}
+        pool = ' '.join(list(jl(settings.get('class_advisors'), {}).values()) + list(DEFAULT_ADVISORS.values()))
+        m = re.search(r'(นางสาว|นาง|นาย|ว่าที่ร้อยตรีหญิง|ว่าที่ร้อยตรี)\s*' + re.escape(first) + r'\s', pool + ' ') if first else None
+        return (m.group(1) + name) if m else name
+
     def signers(con, settings, term_name):
         t = con.execute('SELECT config FROM tt_terms WHERE name=?', (term_name,)).fetchone()
-        ac = (jl(t['config'], {}).get('signers') or [{}])[0] if t else {}
+        sg = (jl(t['config'], {}).get('signers') or []) if t else []
+        ac, dp = (sg + [{}, {}])[:2]
         return dict(academic=dict(name=ac.get('name', ''), title=ac.get('title') or 'หัวหน้ากลุ่มบริหารงานวิชาการ'),
+                    deputy=dict(name=dp.get('name', ''), title=dp.get('title') or 'รองผู้อำนวยการ' + (settings.get('school_name') or '')),
                     director=dict(name=settings.get('director_name', ''),
                                   title=(settings.get('director_title') or 'ผู้อำนวยการ') + (settings.get('school_name') or '')))
 
@@ -448,16 +501,21 @@ def init(app, get_db, login_required, current_user, get_settings):
             ses = [x for x in build_sessions(con, s, f, e) if tid in x['teachers'] or tid in x['owners']]
             logs = logs_between(con, f, e)
             acks = acks_of(con, tid)
+            picks = picks_of(con, name)
             tname = con.execute('SELECT name FROM tt_teachers WHERE id=?', (tid,)).fetchone()
-            rows, per_week, pending, lessons = [], {}, [], {}
+            lessons = teacher_lessons(con, tid, name)
+            for l in lessons:
+                l['picked'] = tid not in picks or l['id'] in picks[tid]
+            rows, per_week, pending = [], {}, []
             for x in ses:
                 log = find_log(logs, x)
-                b = brief(x, log, tid, t)
+                sub_here = tid in x['teachers'] and x['kind'] in ('sub', 'swap')
+                if not sub_here and not picked(x, tid, picks) and not log:
+                    continue                                  # รายวิชาที่ไม่ได้เลือกบันทึก ไม่แสดง (ยกเว้นคาบที่ไปสอนแทนคนอื่น)
+                need = needs(x, tid, picks)
+                b = brief(x, log, tid, t, need)
                 wk = monday(x['date'])
-                if b['mine'] and x['kind'] == 'own':          # รายวิชาของครู (ใช้เลือกพิมพ์เล่มรายวิชา)
-                    lessons.setdefault(x['lesson_id'], dict(id=x['lesson_id'], code=x['code'], title=x['title'],
-                                                            class_label=x['class_label']))
-                if b['mine'] and b['state'] != 'future':
+                if need and b['state'] != 'future':
                     c = per_week.setdefault(wk, dict(should=0, done=0))
                     c['should'] += 1
                     c['done'] += b['state'] == 'done'
@@ -471,7 +529,7 @@ def init(app, get_db, login_required, current_user, get_settings):
         ack = acks.get((tid, start))
         return jsonify(teacher=dict(id=tid, name=tname['name'] if tname else ''), term=name, start=start, end=end,
                        sessions=rows, holidays=hol, ack=ack, pending=pending[-60:], pending_count=len(pending),
-                       lessons=sorted(lessons.values(), key=lambda v: (v['class_label'], v['code'])),
+                       lessons=lessons, picks_set=tid in picks,
                        stats=dict(should=should, done=done, percent=pct(done, should)),
                        weeks={k: dict(v, ack=(tid, k) in acks) for k, v in per_week.items()})
 
@@ -612,18 +670,22 @@ def init(app, get_db, login_required, current_user, get_settings):
                 wk = next((w for w in weeks if w['start'] == d1), dict(no='', start=d1, end=d2))
                 pick = lambda x: tid in x['teachers']
             logs = logs_between(con, d1, d2)
+            picks = picks_of(con, name)
             items = []
             for x in build_sessions(con, s, d1, d2):
                 if pick(x):
                     log = find_log(logs, x)
-                    items.append(dict(session=x, log=log_dict(log) if log else None, state=state_of(x, log, t)))
-            tname = con.execute('SELECT t.name, u.full_name FROM tt_teachers t LEFT JOIN users u ON u.id=t.user_id WHERE t.id=?',
-                                (tid,)).fetchone()
+                    need = needs(x, tid, picks)
+                    if not log and not need and doc != 'lesson':
+                        continue                              # ใบรายสัปดาห์: ไม่ใส่คาบที่ไม่บังคับและยังไม่บันทึก
+                    items.append(dict(session=x, log=log_dict(log) if log else None, state=state_of(x, log, t, need)))
+            tname = con.execute('SELECT name FROM tt_teachers WHERE id=?', (tid,)).fetchone()
+            tfull = full_name(con, tid, s)
             ack = acks_of(con, tid).get((tid, d1)) if wk else None
             sg = signers(con, s, name)
         return jsonify(doc=doc, school=s.get('school_name') or '', logo=s.get('school_logo') or '', term=name, week=wk,
                        teacher=dict(id=tid, name=tname['name'] if tname else '',       # full = ชื่อพร้อมคำนำหน้า (จากบัญชีที่ผูกไว้)
-                                    full=(tname['full_name'] or tname['name']) if tname else ''),
+                                    full=tfull),
                        items=items, ack=ack, signers=sg,
                        problems=PROBLEMS, today=t)
 
@@ -649,6 +711,7 @@ def init(app, get_db, login_required, current_user, get_settings):
             ses = build_sessions(con, s, d1, d2) if d1 <= d2 else []
             logs = logs_between(con, d1, d2) if d1 <= d2 else {}
             acks = acks_of(con)
+            picks = picks_of(con, name)
             prob = {k: 0 for k in PROBLEM_KEYS}
             others, notplan, improves = [], [], []
             seen = set()
@@ -660,7 +723,7 @@ def init(app, get_db, login_required, current_user, get_settings):
                         teachers[tid]['off'] += 1
                 for tid in x['teachers']:
                     tt = teachers.get(tid)
-                    if not tt:
+                    if not tt or not needs(x, tid, picks):         # สอนแทน/รายวิชาที่ไม่ได้เลือก ไม่นับ
                         continue
                     c = tt['weeks'].setdefault(wk, dict(should=0, done=0))
                     tt['should'] += 1
@@ -703,6 +766,34 @@ def init(app, get_db, login_required, current_user, get_settings):
                                    logs=len(seen), teachers=len(rows), complete=sum(1 for r in rows if r['should'] and not r['pending'])),
                        problems=[dict(key=k, label=lb, count=prob[k]) for k, lb in PROBLEMS],
                        others=others[-80:], notplan=notplan[-80:], improves=improves[-80:])
+
+    # ── รายวิชาที่ครูเลือกบันทึก (วิชาที่จัดทำแผน) ───────────────────
+    @app.put('/api/tl/picks')
+    @ident
+    def tl_picks_save():
+        """{lesson_ids: [..], teacher_id?} — ครูเลือกของตัวเอง (ฝ่ายวิชาการตั้งให้ครูคนอื่นได้)"""
+        tid, err = target_teacher()
+        if err:
+            return err
+        b = request.get_json(silent=True) or {}
+        with get_db() as con:
+            name, f, e = cur_term(con, get_settings(), str(b.get('term') or ''))
+            if not name:
+                return bad('ยังไม่มีภาคเรียนในตารางสอน', 404)
+            mine = {l['id'] for l in teacher_lessons(con, tid, name)}
+            try:
+                ids = sorted({int(i) for i in (b.get('lesson_ids') or [])} & mine)
+            except (TypeError, ValueError):
+                return bad('รายวิชาไม่ถูกต้อง')
+            if not ids:
+                return bad('เลือกอย่างน้อย 1 รายวิชา')
+            if set(ids) == mine:                          # เลือกครบทุกวิชา = ค่าเริ่มต้น
+                con.execute('DELETE FROM tl_picks WHERE teacher_id=? AND term=?', (tid, name))
+            else:
+                con.execute('INSERT INTO tl_picks (teacher_id, term, lesson_ids, updated_at) VALUES (?,?,?,?) '
+                            'ON CONFLICT(teacher_id, term) DO UPDATE SET lesson_ids=excluded.lesson_ids, updated_at=excluded.updated_at',
+                            (tid, name, json.dumps(ids), now()))
+        return jsonify(success=True, message=f'บันทึกแล้ว — บันทึกหลังสอน {len(ids)} รายวิชา')
 
     # ── ฝ่ายวิชาการ: รับทราบรายสัปดาห์ ─────────────────────────
     @app.post('/api/tl/ack')
