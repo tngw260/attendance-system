@@ -44,8 +44,11 @@
     .rec .dot { border-bottom: 1pt dotted #000; min-height: 1.25em; }
     .paper .cb { display: inline-block; width: 3.8mm; height: 3.8mm; border: .9pt solid #000; margin-right: 2mm; vertical-align: -0.5mm;
                  text-align: center; text-indent: 0; line-height: 3.4mm; font-size: 13pt; font-weight: 700; }
-    .rec .sg { margin: 4mm 0 0 auto; width: 92mm; text-align: center; line-height: 1.3; break-inside: avoid; }
-    .rec .sg .ln { white-space: nowrap; }
+    /* ช่องลงนาม: ชื่อในวงเล็บและตำแหน่งอยู่กึ่งกลางใต้เส้นจุดพอดี (ไม่นับคำต่อท้าย เช่น "ผู้บันทึก") */
+    .paper .sgg { display: grid; grid-template-columns: auto 55mm auto; column-gap: 1.5mm; width: max-content; margin: 4mm 0 0 auto;
+                  line-height: 1.3; break-inside: avoid; }
+    .paper .sgg .ln { overflow: hidden; white-space: nowrap; }
+    .paper .sgg .c { grid-column: 2; justify-self: center; text-align: center; white-space: nowrap; }
 
     /* ── ตาราง ── */
     .paper table.g { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 2.5mm; }
@@ -71,7 +74,6 @@
     .paper .chain .t { font-weight: 700; }
     .paper .chain .dot { border-bottom: 1pt dotted #000; height: 1.3em; }
     .paper .chain .s { text-align: center; margin-top: 4mm; line-height: 1.3; }
-    .paper .sg1 { margin: 5mm 0 0 auto; width: 95mm; text-align: center; line-height: 1.3; }
 
     @media print {
       html { color-scheme: light !important; }
@@ -129,6 +131,10 @@ function nameBox() {
     <input class="form-control form-control-sm nm" value="${esc(NAME)}" onchange="NAME=this.value.trim();store.set('${k}',NAME);render()">`;
 }
 
+// ช่องลงนาม: ลงชื่อ ……… คำต่อท้าย / (ชื่อ) / ตำแหน่ง — ชื่อและตำแหน่งกึ่งกลางใต้เส้นจุด
+const sig = (suffix, name, pos) => `<div class="sgg"><span>ลงชื่อ</span><span class="ln">${dots(120)}</span><span>${suffix}</span>
+  <span class="c">(${name ? esc(name) : dots(45)})</span>${pos ? `<span class="c">${esc(pos)}</span>` : ''}</div>`;
+
 // ── บันทึกหลังสอน 1 คาบ (ตามแบบฟอร์มบันทึกหลังสอนของโรงเรียน) ──
 function kpa(L, k, name, defText) {
   if (!L) return `<p class="k">${name}</p><p class="kt">นักเรียน${dots(110)} ผ่านเกณฑ์การประเมิน จำนวน${dots(9)}คน คิดเป็น ร้อยละ${dots(8)}</p>`;
@@ -169,10 +175,10 @@ function record(it) {
     <p class="i1h">${cb(L && !!L.improve)}ควรปรับแผน  เรื่อง  ${L && L.improve ? br(L.improve) : dots(90)}</p>
     <p class="i1h">${cb(L && !!L.remedy)}แนวทางแก้ไขนักเรียนที่ไม่ผ่านการประเมิน ${L && L.remedy ? br(L.remedy) : dots(60)}</p>
     <p class="i1h">${cb(noSug)}ไม่มีข้อเสนอแนะ</p>
-    <div class="sg"><p class="ln">ลงชื่อ ${dots(45)} ผู้บันทึก</p><p>(${esc(NAME) || dots(45)})</p><p>ครูผู้สอน</p></div>
+    ${sig('ผู้บันทึก', NAME, 'ครูผู้สอน')}
     <p class="h">5. ความคิดเห็น/ข้อเสนอแนะของผู้อำนวยการโรงเรียน</p>
     <p class="dot"></p><p class="dot"></p>
-    <div class="sg"><p class="ln">ลงชื่อ ${dots(45)} ผู้อำนวยการโรงเรียน</p><p>(${esc(D.signers.director.name) || dots(45)})</p></div>
+    ${sig('ผู้อำนวยการโรงเรียน', D.signers.director.name, '')}
   </div>`;
 }
 
@@ -278,7 +284,7 @@ function renderSummary() {
     <div class="rep"><p class="b">ความคิดเห็นของหัวหน้ากลุ่มบริหารงานวิชาการ (ผู้รายงาน)</p>
       <div class="txt" contenteditable="true" id="repTxt">${esc(store.get(k) || auto)}</div>
       <p style="text-indent:12mm">จึงเรียนมาเพื่อโปรดทราบและพิจารณา</p>
-      <div class="sg1">ลงชื่อ${dots(40)}ผู้รายงาน<br>(${esc(sg.academic.name) || dots(42)})<br>${esc(sg.academic.title)}</div></div>
+      ${sig('ผู้รายงาน', sg.academic.name, sg.academic.title)}</div>
     <div class="chain">
       ${box('ความคิดเห็นของรองผู้อำนวยการโรงเรียน', ['ทราบ', 'เห็นควรเสนอผู้อำนวยการโรงเรียนเพื่อโปรดพิจารณา', 'อื่น ๆ'], sg.deputy.name, sg.deputy.title)}
       ${box('ความคิดเห็น/ข้อสั่งการของผู้อำนวยการโรงเรียน', ['ทราบ', 'ดำเนินการตามเสนอ', 'อื่น ๆ'], sg.director.name, sg.director.title)}
