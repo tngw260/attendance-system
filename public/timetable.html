@@ -192,6 +192,13 @@
       <div class="col-12 col-md-2 d-flex gap-1 order-3">
         <button class="btn btn-success btn-sm flex-fill text-nowrap" onclick="printDoc(false)" id="btnPrint"><i class="bi bi-printer-fill me-1"></i>พิมพ์</button>
         <button class="btn btn-outline-success btn-sm flex-fill text-nowrap" onclick="printDoc(true)" id="btnPrintAll"><i class="bi bi-printer me-1"></i>ทุก<span id="allLabel">คน</span></button>
+        <div class="dropdown" id="wordWrap">
+          <button class="btn btn-outline-primary btn-sm text-nowrap dropdown-toggle" data-bs-toggle="dropdown" title="ดาวน์โหลดเป็นไฟล์ Word"><i class="bi bi-file-earmark-word"></i> Word</button>
+          <ul class="dropdown-menu dropdown-menu-end">
+            <li><a class="dropdown-item" href="#" onclick="wordDoc(false);return false">หน้านี้</a></li>
+            <li><a class="dropdown-item" href="#" onclick="wordDoc(true);return false">ทุก<span id="allLabel2">คน</span> (ไฟล์เดียว หน้าละตาราง)</a></li>
+          </ul>
+        </div>
       </div>
     </div>
     <div id="adminBar" class="mt-2 small" style="display:none;"></div>
@@ -339,6 +346,8 @@ function fillPicker() {
   el('pickWrap').style.visibility = noPick ? 'hidden' : '';
   el('btnPrintAll').style.display = noPick ? 'none' : '';
   el('btnPrint').style.display = view.mode === 'edit' ? 'none' : '';
+  el('wordWrap').style.display = ['class', 'teacher'].includes(view.mode) ? '' : 'none';
+  el('allLabel2').textContent = el('allLabel').textContent;
   el('mEditLbl').style.display = T.can_edit ? '' : 'none';
 }
 
@@ -632,6 +641,22 @@ function fitPages() {
 }
 window.addEventListener('beforeprint', fitPages);   // กดพิมพ์จากเมนูเบราว์เซอร์ก็พอดีหน้า
 
+/* ===== ดาวน์โหลดเป็นไฟล์ Word (.docx จริง สร้างในเบราว์เซอร์ด้วย js/tt-docx.js · ใช้ pageHTML ชุดเดียวกับปุ่มพิมพ์ ข้อมูลจึงตรงกัน) ===== */
+function wordDoc(all) {
+  if (!['class', 'teacher'].includes(view.mode) || !window.ttDocx) return;
+  const perTrack = view.key.includes('|');
+  const keys = !all ? [view.key] : view.mode === 'teacher'
+    ? T.teachers.filter(t => IDX.byTeacher[t.id]).map(t => String(t.id))
+    : IDX.classes.flatMap(c => { const roots = classRoots(c); return perTrack && roots.length >= 2 ? roots.map(r => `${c}|${r}`) : [c]; });
+  let name;
+  if (!all) {
+    const { cls, tr } = splitKey(view.key);
+    name = view.mode === 'teacher' ? `ตารางสอนครู${((IDX.teachers[view.key] || {}).name || '').split(' ')[0]}` : `ตารางเรียน ${classShort(cls)}${tr ? ' ' + tr : ''}`;
+  } else name = view.mode === 'teacher' ? 'ตารางสอนครูทุกคน' : 'ตารางเรียนทุกห้อง';
+  name = `${name} ภาคเรียน ${T.term.name}`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() + '.docx';
+  return ttDocx.download(keys.map(k => pageHTML(view.mode, k)), name);
+}
+
 async function printDoc(all) {
   if (view.mode === 'load') { window.print(); return; }
   if (view.mode === 'sub') {                                   // บันทึกข้อความสอนแทน (แบบฟอร์มโรงเรียน) ครูที่ไม่มาวันนั้น คนละใบ
@@ -653,6 +678,7 @@ async function printDoc(all) {
 }
 </script>
 <script src="/js/tt-editor.js?v=35"></script>
+<script src="/js/tt-docx.js?v=3"></script>
 <script src="/js/tt-solver.js?v=15"></script>
 <script src="/js/tt-subs.js?v=17"></script>
 </body>
