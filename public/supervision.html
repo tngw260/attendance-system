@@ -680,11 +680,13 @@ async function savePre() {
 }
 
 // ── แผนการจัดการเรียนรู้ PDF: ผู้รับการนิเทศ/ฝ่ายวิชาการแนบฉบับล่าสุด (อัปใหม่ทับของเดิม) · กรรมการกดเปิดอ่าน ──
-const planHref = () => LINK ? `/api/svl/${LINK}/plan` : `/api/sv/visits/${CUR.id}/plan?as=${encodeURIComponent(who())}`;
+const planHref = dl => (LINK ? `/api/svl/${LINK}/plan` : `/api/sv/visits/${CUR.id}/plan?as=${encodeURIComponent(who())}`)
+  + (dl ? (LINK ? '?' : '&') + 'dl=1' : '');
 function planBlock(v, canEdit) {
   let h = `<div class="fw-bold mb-2"><i class="bi bi-journal-text me-1"></i>แผนการจัดการเรียนรู้${v.plan_name ? ' <span class="badge text-bg-light border fw-normal">ฉบับล่าสุด</span>' : ''}</div>`;
   h += v.plan_name ? `<div class="d-flex flex-wrap align-items-center gap-2">
       <a class="btn btn-outline-primary" target="_blank" rel="noopener" href="${planHref()}"><i class="bi bi-file-earmark-pdf me-1"></i>เปิดอ่านแผน</a>
+      <a class="btn btn-outline-success" href="${planHref(true)}" download="${esc(v.plan_name)}"><i class="bi bi-download me-1"></i>ดาวน์โหลด</a>
       <span class="small text-muted text-break">${esc(v.plan_name)}</span></div>`
     : `<div class="text-muted">${canEdit ? 'ยังไม่ได้แนบไฟล์แผน' : 'ยังไม่ได้แนบไฟล์แผน'}</div>`;
   if (canEdit) h += `<div class="no-print mt-2">
@@ -692,8 +694,83 @@ function planBlock(v, canEdit) {
         <input type="file" accept=".pdf,application/pdf" hidden onchange="uploadPlan(this)"></label>
       ${v.plan_name ? '<button class="btn btn-sm btn-outline-danger ms-1" onclick="deletePlan()"><i class="bi bi-trash"></i> ลบไฟล์</button>' : ''}
       <span id="planMsg" class="small ms-2"></span>
-      <div class="small text-muted mt-1">เฉพาะไฟล์ PDF ไม่เกิน 20 MB · กรรมการกดเปิดอ่านได้ทันทีทั้งในคอมและมือถือ · แนบใหม่จะแทนฉบับเดิม</div></div>`;
-  return h;
+      <div class="small text-muted mt-1">เฉพาะไฟล์ PDF ไม่เกิน 20 MB · กรรมการกดเปิดอ่านหรือดาวน์โหลดได้ทันทีทั้งในคอมและมือถือ · แนบใหม่จะแทนฉบับเดิม</div></div>`;
+  return h + `<div id="rvBox">${reviewsBlock(v)}</div>`;
+}
+
+// ── ผลการตรวจแผน: กรรมการ/ฝ่ายวิชาการเพิ่มได้หลายรายการ (ผู้ตรวจ + ความเห็น + PDF ที่ตรวจแล้ว) · ทุกคนในนัดเห็น ──
+const reviewHref = (id, dl) => (LINK ? `/api/svl/${LINK}/reviews/${id}/file` : `/api/sv/visits/${CUR.id}/reviews/${id}/file?as=${encodeURIComponent(who())}`)
+  + (dl ? (LINK ? '?' : '&') + 'dl=1' : '');
+const dt = s => s ? thDate(s.slice(0, 10)) : '';
+function reviewsBlock(v) {
+  const rs = v.reviews || [];
+  let h = `<div class="mt-3 pt-2 border-top"><div class="fw-bold mb-2"><i class="bi bi-clipboard-check me-1"></i>ผลการตรวจแผน${rs.length ? ` <span class="badge text-bg-light border fw-normal">${rs.length} รายการ</span>` : ''}</div>`;
+  h += rs.length ? rs.map(r => `<div class="border rounded p-2 mb-2">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+        <div><i class="bi bi-person-check me-1"></i>ผู้ตรวจ <b>${esc(r.reviewer)}</b>
+          <span class="small text-muted ms-1">${dt(r.created_at)}${r.updated_at ? ' · แก้ไข ' + dt(r.updated_at) : ''}</span></div>
+        ${r.can_edit ? `<div class="no-print text-nowrap"><button class="btn btn-sm btn-outline-secondary" onclick="reviewForm(${r.id})"><i class="bi bi-pencil"></i> แก้ไข</button>
+          <button class="btn btn-sm btn-outline-danger" onclick="deleteReview(${r.id})" title="ลบรายการนี้"><i class="bi bi-trash"></i></button></div>` : ''}
+      </div>
+      ${r.comment ? `<div class="mt-1" style="white-space:pre-wrap">${esc(r.comment)}</div>` : ''}
+      ${r.file_name ? `<div class="d-flex flex-wrap align-items-center gap-2 mt-2">
+        <a class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener" href="${reviewHref(r.id)}"><i class="bi bi-file-earmark-pdf me-1"></i>เปิดอ่านไฟล์ที่ตรวจ</a>
+        <a class="btn btn-sm btn-outline-success" href="${reviewHref(r.id, true)}" download="${esc(r.file_name)}"><i class="bi bi-download me-1"></i>ดาวน์โหลด</a>
+        <span class="small text-muted text-break">${esc(r.file_name)}</span></div>` : ''}
+    </div>`).join('') : '<div class="text-muted small mb-2">ยังไม่มีผลการตรวจแผน</div>';
+  if (v.can_review || rs.some(r => r.can_edit))
+    h += `<div class="no-print" id="rvFormBox">${v.can_review ? `<button class="btn btn-sm btn-primary" onclick="reviewForm()"><i class="bi bi-plus-lg me-1"></i>เพิ่มผลการตรวจแผน</button>` : ''}</div>`;
+  return h + '</div>';
+}
+const refreshReviews = () => { if ($('rvBox')) $('rvBox').innerHTML = reviewsBlock(CUR); };
+function reviewForm(id) {
+  const r = id ? CUR.reviews.find(x => x.id === id) : null;
+  const def = r ? r.reviewer : ((CUR.link && CUR.link.name) || CUR.my_name || '');
+  $('rvFormBox').innerHTML = `<div class="border rounded p-2 bg-body-tertiary">
+    <div class="fw-semibold mb-2">${r ? 'แก้ไขผลการตรวจแผน' : 'เพิ่มผลการตรวจแผน'}</div>
+    <label class="form-label small mb-1" for="rvName">ผู้ตรวจ</label>
+    <input id="rvName" class="form-control form-control-sm mb-2" maxlength="80" value="${esc(def)}" placeholder="ชื่อ-สกุล ผู้ตรวจแผน">
+    <label class="form-label small mb-1" for="rvComment">ความคิดเห็น / ข้อเสนอแนะ</label>
+    <textarea id="rvComment" class="form-control form-control-sm mb-2" rows="4" maxlength="3000" placeholder="เช่น จุดประสงค์ชัดเจน กิจกรรมเหมาะกับเวลา ควรเพิ่มเกณฑ์ประเมินด้านทักษะ">${esc(r ? r.comment : '')}</textarea>
+    <label class="form-label small mb-1" for="rvFile">ไฟล์แผนที่ตรวจแล้ว (PDF ไม่เกิน 20 MB)${r && r.file_name ? ' — เลือกไฟล์ใหม่ถ้าจะเปลี่ยน' : ''}</label>
+    <input id="rvFile" type="file" accept=".pdf,application/pdf" class="form-control form-control-sm mb-2">
+    ${r && r.file_name ? `<div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="rvDrop">
+      <label class="form-check-label" for="rvDrop">ลบไฟล์เดิม (${esc(r.file_name)})</label></div>` : ''}
+    <div class="d-flex flex-wrap gap-2 align-items-center">
+      <button class="btn btn-sm btn-primary" id="rvSave" onclick="saveReview(${r ? r.id : 0})"><i class="bi bi-save me-1"></i>บันทึก</button>
+      <button class="btn btn-sm btn-outline-secondary" onclick="refreshReviews()">ยกเลิก</button>
+      <span id="rvMsg" class="small text-muted"></span></div>
+    <div class="small text-muted mt-1">พิมพ์ความคิดเห็นหรือแนบไฟล์อย่างน้อย 1 อย่าง · ทุกคนในนัดนี้เห็น รวมครูผู้รับการนิเทศ</div></div>`;
+  $('rvFormBox').scrollIntoView({ block: 'nearest' });
+}
+async function saveReview(id) {
+  const f = $('rvFile').files[0], name = $('rvName').value.trim(), comment = $('rvComment').value.trim();
+  if (!name) return showToast('ใส่ชื่อผู้ตรวจ', 'danger');
+  if (f && !/\.pdf$/i.test(f.name)) return showToast('รับเฉพาะไฟล์ PDF — ถ้าเป็น Word ให้บันทึกเป็น PDF ก่อน', 'danger');
+  if (f && f.size > 20 * 1024 * 1024) return showToast('ไฟล์ใหญ่เกิน 20 MB', 'danger');
+  const r = id ? CUR.reviews.find(x => x.id === id) : null, drop = $('rvDrop') && $('rvDrop').checked;
+  if (!comment && !f && !(r && r.file_name && !drop)) return showToast('พิมพ์ความคิดเห็นหรือแนบไฟล์ที่ตรวจแล้วอย่างน้อย 1 อย่าง', 'danger');
+  const fd = new FormData();
+  fd.append('reviewer', name); fd.append('comment', comment);
+  if (f) fd.append('file', f);
+  if (drop) fd.append('drop_file', '1');
+  if (!LINK) fd.append('as', who());
+  $('rvSave').disabled = true; $('rvMsg').textContent = f ? 'กำลังอัปโหลด…' : 'กำลังบันทึก…';
+  try {
+    const res = await fetch(`${base()}/reviews${id ? '/' + id : ''}`, { method: 'POST', body: fd, credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.message || 'บันทึกไม่สำเร็จ');
+    CUR.reviews = d.reviews; refreshReviews(); showToast(d.message);
+  } catch (e) { $('rvSave').disabled = false; $('rvMsg').textContent = ''; showToast(e.message, 'danger'); }
+}
+async function deleteReview(id) {
+  const r = CUR.reviews.find(x => x.id === id);
+  if (!confirm(`ลบผลการตรวจแผนของ ${r ? r.reviewer : ''}?${r && r.file_name ? '\nไฟล์ที่แนบไว้จะถูกลบด้วย' : ''}`)) return;
+  try {
+    const d = await apiFetch(`${base()}/reviews/${id}`, { method: 'DELETE', body: JSON.stringify({ as: LINK ? '' : who() }) });
+    CUR.reviews = d.reviews; refreshReviews(); showToast(d.message);
+  } catch (e) { showToast(e.message, 'danger'); }
 }
 async function uploadPlan(inp) {
   const f = inp.files[0]; inp.value = '';

@@ -86,6 +86,20 @@ CREATE TABLE IF NOT EXISTS sv_links (
     revoked_at  TEXT
 );
 CREATE INDEX IF NOT EXISTS idx_sv_links_visit ON sv_links(visit_id);
+CREATE TABLE IF NOT EXISTS sv_plan_reviews (                     -- ผลการตรวจแผนการจัดการเรียนรู้ (เพิ่มได้หลายรายการต่อนัด)
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    visit_id    INTEGER NOT NULL REFERENCES sv_visits(id) ON DELETE CASCADE,
+    reviewer    TEXT NOT NULL,                                   -- ชื่อผู้ตรวจ (พิมพ์เอง)
+    comment     TEXT DEFAULT '',
+    file        TEXT DEFAULT '',                                 -- PDF ที่ตรวจแล้ว (ชื่อไฟล์ในโฟลเดอร์ sv_plans)
+    file_name   TEXT DEFAULT '',
+    by_id       INTEGER,                                         -- คนที่กดเพิ่ม (ใช้ตรวจสิทธิ์แก้/ลบ)
+    by_name     TEXT DEFAULT '',
+    by_user     INTEGER,
+    created_at  TEXT DEFAULT (datetime('now','localtime')),
+    updated_at  TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_sv_reviews_visit ON sv_plan_reviews(visit_id);
 """
 
 # ── แบบประเมิน (ร่างจาก "แบบนิเทศการจัดการเรียนรู้" ของโรงเรียน) ─────────────
@@ -607,6 +621,7 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             d.update(history=hist)
             d.update(form=v['form'], pre_form=v['pre_form'], plan_no=v['plan_no'], unit=v['unit'], topic=v['topic'], focus=v['focus'],
                      plan_name=v['plan_name'] if v['plan_file'] else '',
+                     reviews=reviews_of(con, vid, who, mgr), can_review=bool(mgr or mine), my_name=who[2] if who else '',
                      reflection=jl(v['reflection'], {}), agreed=v['agreed'], ack_at=v['ack_at'],
                      is_teacher=is_teacher, can_manage=mgr, evals=out,
                      result=result_of(v, evals) if (all_done and (mgr or is_teacher or mine)) else None)
@@ -738,11 +753,15 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             return bad('เฉพาะฝ่ายวิชาการหรือแอดมิน', 403)
         with get_db() as con:
             row = con.execute('SELECT plan_file FROM sv_visits WHERE id=?', (vid,)).fetchone()
+            rev_files = [r['file'] for r in con.execute('SELECT file FROM sv_plan_reviews WHERE visit_id=?', (vid,))]
+            con.execute('DELETE FROM sv_plan_reviews WHERE visit_id=?', (vid,))
             con.execute('DELETE FROM sv_evals WHERE visit_id=?', (vid,))
             con.execute('DELETE FROM sv_links WHERE visit_id=?', (vid,))
             con.execute('DELETE FROM sv_visits WHERE id=?', (vid,))
         if row:
             drop_plan_file(row['plan_file'])
+        for f in rev_files:
+            drop_plan_file(f)
         return jsonify(success=True, message='ลบนัดนิเทศแล้ว')
 
     # ── กรรมการ: ให้คะแนน / คอมเมนต์ / ส่ง ─────────────────
@@ -925,7 +944,144 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         path = os.path.join(plan_dir, v['plan_file'] or '')
         if not v['plan_file'] or not os.path.isfile(path):
             return bad('ยังไม่ได้แนบไฟล์แผน', 404)
-        resp = send_file(path, mimetype='application/pdf', download_name=v['plan_name'] or 'แผนการจัดการเรียนรู้.pdf', max_age=0)
+        resp = send_file(path, mimetype='application/pdf', download_name=v['plan_name'] or 'แผนการจัดการเรียนรู้.pdf', max_age=0,
+                         as_attachment=request.args.get('dl') == '1')     # ?dl=1 = ปุ่มดาวน์โหลด (บันทึกลงเครื่อง)
+        resp.headers['Cache-Control'] = 'private, no-store'
+        return resp
+
+    # ── ผลการตรวจแผน: กรรมการ/ฝ่ายวิชาการเพิ่มได้หลายรายการ (ผู้ตรวจ + ความเห็น + PDF ที่ตรวจแล้ว) · ทุกคนในนัดเห็น ──
+    def reviews_of(con, vid, who, mgr):
+        out = []
+        for r in con.execute('SELECT * FROM sv_plan_reviews WHERE visit_id=? ORDER BY id', (vid,)):
+            out.append(dict(id=r['id'], reviewer=r['reviewer'], comment=r['comment'] or '',
+                            file_name=r['file_name'] if r['file'] else '', created_at=r['created_at'], updated_at=r['updated_at'] or '',
+                            can_edit=bool(mgr or same(who, r['by_id'], r['by_name']))))
+        return out
+
+    def review_access(con, vid, as_raw):
+        """→ (นัด, ตัวตน, ฝ่ายวิชาการ?, อยู่ในนัด?, เป็นกรรมการ?, error)"""
+        u = current_user()
+        v, evals = load(con, vid)
+        if not v:
+            return None, None, False, False, False, bad('ไม่พบนัดนิเทศ', 404)
+        who, mgr = acting(con, u, as_raw), can_manage(u)
+        com = any(same(who, e['evaluator_id'], e['evaluator_name']) for e in evals)
+        member = mgr or com or same(who, v['teacher_id'], v['teacher_name'])
+        return v, who, mgr, member, com, None
+
+    def review_row(con, vid, rid, who, mgr):
+        r = con.execute('SELECT * FROM sv_plan_reviews WHERE id=? AND visit_id=?', (rid, vid)).fetchone()
+        if not r:
+            return None, bad('ไม่พบผลการตรวจแผนนี้', 404)
+        if not (mgr or same(who, r['by_id'], r['by_name'])):
+            return None, bad('แก้ไข/ลบได้เฉพาะคนที่เพิ่มรายการนี้หรือฝ่ายวิชาการ', 403)
+        return r, None
+
+    def read_review_pdf(f):
+        """ไฟล์ที่อัปโหลด → (ข้อมูล, ชื่อเดิม, error) · ไม่ได้เลือกไฟล์ = (None, '', None)"""
+        if not f or not f.filename:
+            return None, '', None
+        orig = os.path.basename(f.filename.replace('\\', '/'))
+        if os.path.splitext(orig)[1].lower() != '.pdf':
+            return None, '', bad('รับเฉพาะไฟล์ PDF — ถ้าเป็น Word ให้บันทึกเป็น PDF ก่อน')
+        data = f.read(PLAN_MAX + 1)
+        if len(data) > PLAN_MAX:
+            return None, '', bad('ไฟล์ใหญ่เกิน 20 MB')
+        if not data.startswith(b'%PDF'):
+            return None, '', bad('เปิดไฟล์นี้ไม่ได้ — ลองบันทึกเป็น PDF ใหม่แล้วแนบอีกครั้ง')
+        return data, clean(orig, 120), None
+
+    def save_review_pdf(vid, data):
+        name = f'rev{vid}_{secrets.token_hex(8)}.pdf'
+        with open(os.path.join(plan_dir, name), 'wb') as out:
+            out.write(data)
+        return name
+
+    @app.post('/api/sv/visits/<int:vid>/reviews')
+    @login_required
+    def sv_review_add(vid):
+        u = current_user()
+        with get_db() as con:
+            v, who, mgr, member, com, err = review_access(con, vid, request.form.get('as'))
+            if err:
+                return err
+            if not (mgr or com):
+                return bad('เพิ่มผลการตรวจแผนได้เฉพาะกรรมการของนัดนี้หรือฝ่ายวิชาการ — เลือกชื่อตัวเองให้ตรงก่อน', 403)
+            reviewer, comment = clean(request.form.get('reviewer'), 80), clean(request.form.get('comment'))
+            if not reviewer:
+                return bad('ใส่ชื่อผู้ตรวจ')
+            data, orig, err = read_review_pdf(request.files.get('file'))
+            if err:
+                return err
+            if not comment and not data:
+                return bad('พิมพ์ความคิดเห็นหรือแนบไฟล์ที่ตรวจแล้วอย่างน้อย 1 อย่าง')
+            name = save_review_pdf(vid, data) if data else ''
+            con.execute('INSERT INTO sv_plan_reviews (visit_id, reviewer, comment, file, file_name, by_id, by_name, by_user) '
+                        'VALUES (?,?,?,?,?,?,?,?)',
+                        (vid, reviewer, comment, name, orig, who[1] if who and who[0] == 't' else None,
+                         who[2] if who else '', u['id'] if u else None))
+            return jsonify(success=True, message='บันทึกผลการตรวจแผนแล้ว', reviews=reviews_of(con, vid, who, mgr))
+
+    @app.post('/api/sv/visits/<int:vid>/reviews/<int:rid>')
+    @login_required
+    def sv_review_edit(vid, rid):
+        with get_db() as con:
+            v, who, mgr, member, com, err = review_access(con, vid, request.form.get('as'))
+            if err:
+                return err
+            r, err = review_row(con, vid, rid, who, mgr)
+            if err:
+                return err
+            reviewer, comment = clean(request.form.get('reviewer'), 80), clean(request.form.get('comment'))
+            if not reviewer:
+                return bad('ใส่ชื่อผู้ตรวจ')
+            data, orig, err = read_review_pdf(request.files.get('file'))
+            if err:
+                return err
+            name, fname, old = r['file'], r['file_name'], None
+            if data:
+                old, name, fname = r['file'], save_review_pdf(vid, data), orig
+            elif request.form.get('drop_file') == '1':
+                old, name, fname = r['file'], '', ''
+            if not comment and not name:
+                return bad('พิมพ์ความคิดเห็นหรือแนบไฟล์ที่ตรวจแล้วอย่างน้อย 1 อย่าง')
+            con.execute('UPDATE sv_plan_reviews SET reviewer=?, comment=?, file=?, file_name=?, updated_at=? WHERE id=?',
+                        (reviewer, comment, name, fname, now(), rid))
+            out = reviews_of(con, vid, who, mgr)
+        if old:
+            drop_plan_file(old)
+        return jsonify(success=True, message='แก้ไขผลการตรวจแผนแล้ว', reviews=out)
+
+    @app.delete('/api/sv/visits/<int:vid>/reviews/<int:rid>')
+    @login_required
+    def sv_review_delete(vid, rid):
+        with get_db() as con:
+            v, who, mgr, member, com, err = review_access(con, vid, (request.get_json(silent=True) or {}).get('as'))
+            if err:
+                return err
+            r, err = review_row(con, vid, rid, who, mgr)
+            if err:
+                return err
+            con.execute('DELETE FROM sv_plan_reviews WHERE id=?', (rid,))
+            out = reviews_of(con, vid, who, mgr)
+        drop_plan_file(r['file'])
+        return jsonify(success=True, message='ลบผลการตรวจแผนแล้ว', reviews=out)
+
+    @app.get('/api/sv/visits/<int:vid>/reviews/<int:rid>/file')
+    @login_required
+    def sv_review_file(vid, rid):
+        with get_db() as con:
+            v, who, mgr, member, com, err = review_access(con, vid, request.args.get('as'))
+            if err:
+                return err
+            if not member:
+                return bad('นัดนี้ไม่ใช่ของคุณ — เลือกชื่อตัวเองให้ตรงก่อน', 403)
+            r = con.execute('SELECT * FROM sv_plan_reviews WHERE id=? AND visit_id=?', (rid, vid)).fetchone()
+        path = os.path.join(plan_dir, (r['file'] if r else '') or '')
+        if not r or not r['file'] or not os.path.isfile(path):
+            return bad('ไม่มีไฟล์ที่ตรวจแล้วในรายการนี้', 404)
+        resp = send_file(path, mimetype='application/pdf', download_name=r['file_name'] or 'แผนที่ตรวจแล้ว.pdf', max_age=0,
+                         as_attachment=request.args.get('dl') == '1')
         resp.headers['Cache-Control'] = 'private, no-store'
         return resp
 
@@ -1048,6 +1204,22 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
     @app.get('/api/svl/<token>/plan')
     def sv_link_plan_get(token):
         return via_link(token, sv_plan_get)
+
+    @app.post('/api/svl/<token>/reviews')
+    def sv_link_review_add(token):
+        return via_link(token, sv_review_add)
+
+    @app.post('/api/svl/<token>/reviews/<int:rid>')
+    def sv_link_review_edit(token, rid):
+        return via_link(token, sv_review_edit, rid)
+
+    @app.delete('/api/svl/<token>/reviews/<int:rid>')
+    def sv_link_review_delete(token, rid):
+        return via_link(token, sv_review_delete, rid)
+
+    @app.get('/api/svl/<token>/reviews/<int:rid>/file')
+    def sv_link_review_file(token, rid):
+        return via_link(token, sv_review_file, rid)
 
     def links_of(con, v, renew=None):
         """ลิงก์ที่ยังใช้ได้ของทุกคนในนัด (ออกให้อัตโนมัติถ้ายังไม่มี/เปลี่ยนตัวแล้ว) · renew = ที่นั่งที่จะออกลิงก์ใหม่"""
