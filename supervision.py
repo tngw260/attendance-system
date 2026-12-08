@@ -21,6 +21,7 @@
 """
 import datetime
 import json
+import os
 import re
 import secrets
 
@@ -49,6 +50,8 @@ CREATE TABLE IF NOT EXISTS sv_visits (
     unit          TEXT DEFAULT '',
     topic         TEXT DEFAULT '',
     focus         TEXT DEFAULT '',
+    plan_file     TEXT DEFAULT '',                  -- ไฟล์ PDF แผนการจัดการเรียนรู้ฉบับล่าสุด (ชื่อไฟล์ในโฟลเดอร์ sv_plans)
+    plan_name     TEXT DEFAULT '',                  -- ชื่อไฟล์เดิมตอนอัปโหลด
     reflection    TEXT DEFAULT '{}',
     agreed        TEXT DEFAULT '',
     ack_at        TEXT,
@@ -293,8 +296,11 @@ def interpret(form, mains, pre=None):
     return res
 
 
-def init(app, get_db, login_required, current_user, get_settings):
-    from flask import g, jsonify, request, send_from_directory
+def init(app, get_db, login_required, current_user, get_settings, data_dir=None):
+    from flask import g, jsonify, request, send_file, send_from_directory
+
+    plan_dir = os.path.join(data_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data'), 'sv_plans')
+    os.makedirs(plan_dir, exist_ok=True)
 
     with get_db() as con:
         con.executescript(SCHEMA)
@@ -303,6 +309,9 @@ def init(app, get_db, login_required, current_user, get_settings):
             con.execute("ALTER TABLE sv_visits ADD COLUMN pre_form TEXT NOT NULL DEFAULT 'v1'")
         if 'kind' not in cols:
             con.execute("ALTER TABLE sv_visits ADD COLUMN kind TEXT NOT NULL DEFAULT 'full'")
+        for c in ('plan_file', 'plan_name'):                 # แนบแผนการจัดการเรียนรู้ PDF (เพิ่ม 8 ธ.ค. 69)
+            if c not in cols:
+                con.execute(f"ALTER TABLE sv_visits ADD COLUMN {c} TEXT DEFAULT ''")
 
     def fill_areas():
         """นัดที่ยังไม่มีกลุ่มสาระ (สร้างตอนยังไม่กำหนดวันนิเทศภายใน) → ใส่กลุ่มสาระหลักของครูจากตารางสอน"""
@@ -597,6 +606,7 @@ def init(app, get_db, login_required, current_user, get_settings):
                     hist.append(row)
             d.update(history=hist)
             d.update(form=v['form'], pre_form=v['pre_form'], plan_no=v['plan_no'], unit=v['unit'], topic=v['topic'], focus=v['focus'],
+                     plan_name=v['plan_name'] if v['plan_file'] else '',
                      reflection=jl(v['reflection'], {}), agreed=v['agreed'], ack_at=v['ack_at'],
                      is_teacher=is_teacher, can_manage=mgr, evals=out,
                      result=result_of(v, evals) if (all_done and (mgr or is_teacher or mine)) else None)
@@ -727,9 +737,12 @@ def init(app, get_db, login_required, current_user, get_settings):
         if not can_manage(current_user()):
             return bad('เฉพาะฝ่ายวิชาการหรือแอดมิน', 403)
         with get_db() as con:
+            row = con.execute('SELECT plan_file FROM sv_visits WHERE id=?', (vid,)).fetchone()
             con.execute('DELETE FROM sv_evals WHERE visit_id=?', (vid,))
             con.execute('DELETE FROM sv_links WHERE visit_id=?', (vid,))
             con.execute('DELETE FROM sv_visits WHERE id=?', (vid,))
+        if row:
+            drop_plan_file(row['plan_file'])
         return jsonify(success=True, message='ลบนัดนิเทศแล้ว')
 
     # ── กรรมการ: ให้คะแนน / คอมเมนต์ / ส่ง ─────────────────
@@ -849,6 +862,73 @@ def init(app, get_db, login_required, current_user, get_settings):
                          clean(b.get('focus')), vid))
         return jsonify(success=True, message='บันทึกข้อมูลก่อนสอนแล้ว')
 
+    # ── ไฟล์แผนการจัดการเรียนรู้ PDF (ผู้รับการนิเทศ/ฝ่ายวิชาการแนบฉบับล่าสุด · กรรมการเปิดอ่านตอนสังเกต/นิเทศ) ──
+    PLAN_MAX = 20 * 1024 * 1024
+
+    def drop_plan_file(name):
+        if name and os.path.basename(name) == name:
+            try:
+                os.remove(os.path.join(plan_dir, name))
+            except OSError:
+                pass
+
+    @app.post('/api/sv/visits/<int:vid>/plan')
+    @login_required
+    def sv_plan_upload(vid):
+        f = request.files.get('file')
+        with get_db() as con:
+            v, _, err = my_visit(con, vid, request.form.get('as'))
+            if err:
+                return err
+            if not f or not f.filename:
+                return bad('เลือกไฟล์แผนก่อน')
+            orig = os.path.basename(f.filename.replace('\\', '/'))
+            if os.path.splitext(orig)[1].lower() != '.pdf':
+                return bad('รับเฉพาะไฟล์ PDF — ถ้าแผนเป็น Word ให้บันทึกเป็น PDF ก่อน')
+            data = f.read(PLAN_MAX + 1)
+            if len(data) > PLAN_MAX:
+                return bad('ไฟล์ใหญ่เกิน 20 MB')
+            if not data.startswith(b'%PDF'):
+                return bad('เปิดไฟล์นี้ไม่ได้ — ลองบันทึกเป็น PDF ใหม่แล้วแนบอีกครั้ง')
+            name = f'{vid}_{secrets.token_hex(8)}.pdf'
+            with open(os.path.join(plan_dir, name), 'wb') as out:
+                out.write(data)
+            old = v['plan_file']
+            con.execute('UPDATE sv_visits SET plan_file=?, plan_name=? WHERE id=?', (name, clean(orig, 120), vid))
+        if old and old != name:
+            drop_plan_file(old)
+        return jsonify(success=True, message='แนบแผนแล้ว', plan_name=clean(orig, 120))
+
+    @app.delete('/api/sv/visits/<int:vid>/plan')
+    @login_required
+    def sv_plan_delete(vid):
+        with get_db() as con:
+            v, _, err = my_visit(con, vid, (request.get_json(silent=True) or {}).get('as'))
+            if err:
+                return err
+            con.execute("UPDATE sv_visits SET plan_file='', plan_name='' WHERE id=?", (vid,))
+        drop_plan_file(v['plan_file'])
+        return jsonify(success=True, message='ลบไฟล์แผนแล้ว')
+
+    @app.get('/api/sv/visits/<int:vid>/plan')
+    @login_required
+    def sv_plan_get(vid):
+        u = current_user()
+        with get_db() as con:
+            v, evals = load(con, vid)
+            if not v:
+                return bad('ไม่พบนัดนิเทศ', 404)
+            who = acting(con, u, request.args.get('as'))
+            if not (can_manage(u) or same(who, v['teacher_id'], v['teacher_name'])
+                    or any(same(who, e['evaluator_id'], e['evaluator_name']) for e in evals)):
+                return bad('นัดนี้ไม่ใช่ของคุณ — เลือกชื่อตัวเองให้ตรงก่อน', 403)
+        path = os.path.join(plan_dir, v['plan_file'] or '')
+        if not v['plan_file'] or not os.path.isfile(path):
+            return bad('ยังไม่ได้แนบไฟล์แผน', 404)
+        resp = send_file(path, mimetype='application/pdf', download_name=v['plan_name'] or 'แผนการจัดการเรียนรู้.pdf', max_age=0)
+        resp.headers['Cache-Control'] = 'private, no-store'
+        return resp
+
     @app.put('/api/sv/visits/<int:vid>/reflect')
     @login_required
     def sv_reflect(vid):
@@ -956,6 +1036,18 @@ def init(app, get_db, login_required, current_user, get_settings):
     @app.put('/api/svl/<token>/reflect')
     def sv_link_reflect(token):
         return via_link(token, sv_reflect)
+
+    @app.post('/api/svl/<token>/plan')
+    def sv_link_plan_upload(token):
+        return via_link(token, sv_plan_upload)
+
+    @app.delete('/api/svl/<token>/plan')
+    def sv_link_plan_delete(token):
+        return via_link(token, sv_plan_delete)
+
+    @app.get('/api/svl/<token>/plan')
+    def sv_link_plan_get(token):
+        return via_link(token, sv_plan_get)
 
     def links_of(con, v, renew=None):
         """ลิงก์ที่ยังใช้ได้ของทุกคนในนัด (ออกให้อัตโนมัติถ้ายังไม่มี/เปลี่ยนตัวแล้ว) · renew = ที่นั่งที่จะออกลิงก์ใหม่"""

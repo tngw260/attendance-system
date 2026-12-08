@@ -5215,7 +5215,7 @@ submemo.init(app, get_db, login_required, current_user, get_settings)
 import remedial                                      # สอบแก้ตัว 0 ร มส มผ — ครูส่งผลออนไลน์ นายทะเบียนตรวจรับ
 remedial.init(app, get_db, login_required, current_user, get_settings)
 import supervision                                   # นิเทศการสอนออนไลน์ — กรรมการ 3 คน (1 คนเป็นเพื่อนคู่นิเทศ) ให้คะแนน คอมเมนต์ แปลผล
-supervision.init(app, get_db, login_required, current_user, get_settings)
+supervision.init(app, get_db, login_required, current_user, get_settings, data_dir=DATA_DIR)
 import teachlog                                      # บันทึกหลังสอนตามตารางสอน — ครูกรอกรายครั้งที่สอน วิชาการรับทราบรายสัปดาห์
 teachlog.init(app, get_db, login_required, current_user, get_settings)
 
