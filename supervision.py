@@ -621,7 +621,7 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             d.update(history=hist)
             d.update(form=v['form'], pre_form=v['pre_form'], plan_no=v['plan_no'], unit=v['unit'], topic=v['topic'], focus=v['focus'],
                      plan_name=v['plan_name'] if v['plan_file'] else '',
-                     reviews=reviews_of(con, vid, who, mgr), can_review=bool(mgr or mine), my_name=who[2] if who else '',
+                     reviews=reviews_of(con, vid, who, mgr), can_review=True, my_name=who[2] if who else '',
                      reflection=jl(v['reflection'], {}), agreed=v['agreed'], ack_at=v['ack_at'],
                      is_teacher=is_teacher, can_manage=mgr, evals=out,
                      result=result_of(v, evals) if (all_done and (mgr or is_teacher or mine)) else None)
@@ -949,7 +949,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         resp.headers['Cache-Control'] = 'private, no-store'
         return resp
 
-    # ── ผลการตรวจแผน: กรรมการ/ฝ่ายวิชาการเพิ่มได้หลายรายการ (ผู้ตรวจ + ความเห็น + PDF ที่ตรวจแล้ว) · ทุกคนในนัดเห็น ──
+    # ── ผลการตรวจแผน: ใครก็ได้ที่เปิดนัดนี้ได้ (ครูเจ้าของแผน/กรรมการ/ฝ่ายวิชาการ) เพิ่มได้หลายรายการ ──
+    #    ผู้ตรวจแผนไม่ใช่กรรมการนิเทศ → พิมพ์ชื่อผู้ตรวจเอง · แก้/ลบได้เฉพาะคนที่เพิ่มรายการนั้นหรือฝ่ายวิชาการ
     def reviews_of(con, vid, who, mgr):
         out = []
         for r in con.execute('SELECT * FROM sv_plan_reviews WHERE visit_id=? ORDER BY id', (vid,)):
@@ -1005,8 +1006,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             v, who, mgr, member, com, err = review_access(con, vid, request.form.get('as'))
             if err:
                 return err
-            if not (mgr or com):
-                return bad('เพิ่มผลการตรวจแผนได้เฉพาะกรรมการของนัดนี้หรือฝ่ายวิชาการ — เลือกชื่อตัวเองให้ตรงก่อน', 403)
+            if not member:
+                return bad('นัดนี้ไม่ใช่ของคุณ — เลือกชื่อตัวเองให้ตรงก่อน', 403)
             reviewer, comment = clean(request.form.get('reviewer'), 80), clean(request.form.get('comment'))
             if not reviewer:
                 return bad('ใส่ชื่อผู้ตรวจ')

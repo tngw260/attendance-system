@@ -698,7 +698,7 @@ function planBlock(v, canEdit) {
   return h + `<div id="rvBox">${reviewsBlock(v)}</div>`;
 }
 
-// ── ผลการตรวจแผน: กรรมการ/ฝ่ายวิชาการเพิ่มได้หลายรายการ (ผู้ตรวจ + ความเห็น + PDF ที่ตรวจแล้ว) · ทุกคนในนัดเห็น ──
+// ── ผลการตรวจแผน: ใครก็ได้ที่เปิดนัดนี้ได้เพิ่มได้หลายรายการ (พิมพ์ชื่อผู้ตรวจ + ความเห็น + PDF ที่ตรวจแล้ว) · ทุกคนในนัดเห็น ──
 const reviewHref = (id, dl) => (LINK ? `/api/svl/${LINK}/reviews/${id}/file` : `/api/sv/visits/${CUR.id}/reviews/${id}/file?as=${encodeURIComponent(who())}`)
   + (dl ? (LINK ? '?' : '&') + 'dl=1' : '');
 const dt = s => s ? thDate(s.slice(0, 10)) : '';
@@ -725,11 +725,11 @@ function reviewsBlock(v) {
 const refreshReviews = () => { if ($('rvBox')) $('rvBox').innerHTML = reviewsBlock(CUR); };
 function reviewForm(id) {
   const r = id ? CUR.reviews.find(x => x.id === id) : null;
-  const def = r ? r.reviewer : ((CUR.link && CUR.link.name) || CUR.my_name || '');
+  const def = r ? r.reviewer : '';      // ผู้ตรวจแผนไม่ใช่กรรมการนิเทศ → ให้พิมพ์ชื่อเอง
   $('rvFormBox').innerHTML = `<div class="border rounded p-2 bg-body-tertiary">
     <div class="fw-semibold mb-2">${r ? 'แก้ไขผลการตรวจแผน' : 'เพิ่มผลการตรวจแผน'}</div>
-    <label class="form-label small mb-1" for="rvName">ผู้ตรวจ</label>
-    <input id="rvName" class="form-control form-control-sm mb-2" maxlength="80" value="${esc(def)}" placeholder="ชื่อ-สกุล ผู้ตรวจแผน">
+    <label class="form-label small mb-1" for="rvName">ชื่อผู้ตรวจแผน</label>
+    <input id="rvName" class="form-control form-control-sm mb-2" maxlength="80" value="${esc(def)}" placeholder="พิมพ์ชื่อ-สกุล ผู้ตรวจแผน (ไม่จำเป็นต้องเป็นกรรมการนิเทศ)">
     <label class="form-label small mb-1" for="rvComment">ความคิดเห็น / ข้อเสนอแนะ</label>
     <textarea id="rvComment" class="form-control form-control-sm mb-2" rows="4" maxlength="3000" placeholder="เช่น จุดประสงค์ชัดเจน กิจกรรมเหมาะกับเวลา ควรเพิ่มเกณฑ์ประเมินด้านทักษะ">${esc(r ? r.comment : '')}</textarea>
     <label class="form-label small mb-1" for="rvFile">ไฟล์แผนที่ตรวจแล้ว (PDF ไม่เกิน 20 MB)${r && r.file_name ? ' — เลือกไฟล์ใหม่ถ้าจะเปลี่ยน' : ''}</label>
@@ -740,12 +740,12 @@ function reviewForm(id) {
       <button class="btn btn-sm btn-primary" id="rvSave" onclick="saveReview(${r ? r.id : 0})"><i class="bi bi-save me-1"></i>บันทึก</button>
       <button class="btn btn-sm btn-outline-secondary" onclick="refreshReviews()">ยกเลิก</button>
       <span id="rvMsg" class="small text-muted"></span></div>
-    <div class="small text-muted mt-1">พิมพ์ความคิดเห็นหรือแนบไฟล์อย่างน้อย 1 อย่าง · ทุกคนในนัดนี้เห็น รวมครูผู้รับการนิเทศ</div></div>`;
+    <div class="small text-muted mt-1">ใครอัปให้ก็ได้ (ครูเจ้าของแผน กรรมการ ฝ่ายวิชาการ) · พิมพ์ความคิดเห็นหรือแนบไฟล์อย่างน้อย 1 อย่าง · ทุกคนในนัดนี้เห็น</div></div>`;
   $('rvFormBox').scrollIntoView({ block: 'nearest' });
 }
 async function saveReview(id) {
   const f = $('rvFile').files[0], name = $('rvName').value.trim(), comment = $('rvComment').value.trim();
-  if (!name) return showToast('ใส่ชื่อผู้ตรวจ', 'danger');
+  if (!name) return showToast('ใส่ชื่อผู้ตรวจแผน', 'danger');
   if (f && !/\.pdf$/i.test(f.name)) return showToast('รับเฉพาะไฟล์ PDF — ถ้าเป็น Word ให้บันทึกเป็น PDF ก่อน', 'danger');
   if (f && f.size > 20 * 1024 * 1024) return showToast('ไฟล์ใหญ่เกิน 20 MB', 'danger');
   const r = id ? CUR.reviews.find(x => x.id === id) : null, drop = $('rvDrop') && $('rvDrop').checked;
