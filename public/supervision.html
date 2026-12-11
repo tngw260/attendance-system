@@ -33,6 +33,7 @@
                   color: #fff; background: var(--c, transparent); white-space: nowrap; }
     .item .pick:empty { display: none; }
     .item .d { color: var(--bs-secondary-color); font-size: .9rem; margin: .15rem 0 .65rem 2.5rem; }
+    .item .tech { margin-left: 2.5rem; } .item .tech label { cursor: pointer; padding: .1rem 0; }
     .item .below { margin-left: 2.5rem; }
     /* ปุ่มให้คะแนน 0–4: สีไล่จากแดง (0) ถึงเขียว (4) */
     .lk-person { padding: .7rem 0; border-top: 1px solid var(--bs-border-color); }
@@ -76,7 +77,7 @@
     .scale input:checked + label small { color: var(--bs-body-color); font-weight: 700; }
     .scale input:focus-visible + label { outline: 3px solid color-mix(in srgb, var(--c) 45%, transparent); outline-offset: 2px; }
     @media (max-width: 575px) {
-      .item .d, .item .below, .scale { margin-left: 0; }
+      .item .d, .item .below, .item .tech, .scale { margin-left: 0; }
       .scale { gap: .3rem; max-width: none; }
       .scale label b { width: 2.3rem; height: 2.3rem; font-size: 1.15rem; }
     }
@@ -450,14 +451,17 @@ function evalForm(v, f, e) {
       ${f.subtitle ? `<div class="small text-muted mb-1">${esc(f.name)} ${esc(f.subtitle)}</div>` : ''}
       ${e.round === 'pre' ? observedBox(v) : ''}
       <div class="legend">${asc(f).map(n => `<span class="${tone(f, n)}"><i>${n}</i>${esc(scaleName(f, n))}</span>`).join('')}</div>`;
+  let no = 0;                                         // แบบที่เลขข้อต่อเนื่องทั้งฉบับ (continuous) ใช้เลขนี้
   for (const p of f.parts) {
     h += `<div class="part-h">${esc(p.title)}</div>`;
     p.items.forEach((it, i) => {
+      no++; const shown = f.continuous ? no : i + 1;
       const c = DRAFT[k].comments[it.id] || '', cur = DRAFT[k].scores[it.id];
       h += `<div class="item ${cur != null ? 'is-scored' : ''}" id="it-${k}-${it.id}">
-        <div class="head"><div class="no">${i + 1}</div><div class="t">${esc(it.title)}</div>
+        <div class="head"><div class="no">${shown}</div><div class="t">${esc(it.title)}</div>
           <div class="pick ${cur != null ? tone(f, cur) : ''}" id="pk-${k}-${it.id}">${cur != null ? esc(scaleName(f, cur)) : ''}</div></div>
         ${it.desc ? `<div class="d">${esc(it.desc)}</div>` : ''}
+        ${it.checks ? techBox(k, it) : ''}
         <div class="scale" role="radiogroup" aria-label="${esc(it.title)}">
           ${asc(f).map(n => `<div class="${tone(f, n)}"><input type="radio" name="s-${k}-${it.id}" id="s-${k}-${it.id}-${n}" value="${n}"
               ${cur === n ? 'checked' : ''} onchange="setScore('${k}','${it.id}',${n})">
@@ -518,6 +522,17 @@ function setScore(k, id, n) {
   const f = formFor(CUR, DRAFT[k].e.round), pk = $(`pk-${k}-${id}`); pk.className = 'pick ' + tone(f, n); pk.textContent = scaleName(f, n);
   refreshBar(DRAFT[k].e); queueSave(k);
 }
+// ข้อที่มีช่องติ๊กเทคนิคการสอน — เก็บเป็นข้อความคั่นด้วย " · " ใน comments[<ข้อ>_tech]
+function techBox(k, it) {
+  const got = (DRAFT[k].comments[it.id + '_tech'] || '').split(' · ');
+  return `<div class="tech small mt-1 mb-2">${it.checks.map((c, j) => `<label class="me-3 d-inline-flex align-items-center gap-1">
+    <input type="checkbox" class="form-check-input mt-0" data-tech="${k}|${it.id}" value="${esc(c)}" ${got.includes(c) ? 'checked' : ''}
+      onchange="setTech('${k}','${it.id}')">${esc(c)}</label>`).join('')}</div>`;
+}
+function setTech(k, id) {
+  const v = [...document.querySelectorAll(`input[data-tech="${k}|${id}"]:checked`)].map(x => x.value).join(' · ');
+  setText(k, 'comments', id + '_tech', v);
+}
 function setText(k, field, id, val) { if (id) DRAFT[k][field][id] = val; else DRAFT[k][field] = val; queueSave(k); }
 function refreshBar(e) {
   const k = dkey(e), d = DRAFT[k], f = formFor(CUR, e.round), all = items(f);
@@ -555,7 +570,8 @@ window.addEventListener('beforeunload', ev => { if (Object.values(DRAFT).some(d 
 
 // ── แสดงผล ────────────────────────────────────────────
 function lvBadge(t) {
-  const c = { 'ดีมาก': 'success', 'ดี': 'primary', 'ปานกลาง': 'info', 'พอใช้': 'warning', 'ควรปรับปรุงแก้ไข': 'danger', 'น้อยมาก': 'danger', 'ควรพัฒนา': 'danger', 'ไม่มีการปฏิบัติ': 'danger' }[t] || 'secondary';
+  const c = { 'ดีมาก': 'success', 'ดี': 'primary', 'ปานกลาง': 'info', 'พอใช้': 'warning', 'ควรปรับปรุงแก้ไข': 'danger', 'น้อยมาก': 'danger', 'ควรพัฒนา': 'danger', 'ไม่มีการปฏิบัติ': 'danger',
+              'ดีมาก เป็นตัวอย่างที่ดี': 'success', 'ค่อนข้างดี': 'info', 'ยอมรับได้ ควรปรับปรุง': 'warning', 'ไม่ผ่าน ต้องปรับปรุง': 'danger' }[t] || 'secondary';
   return `<span class="lv text-${c}">${esc(t)}</span>`;
 }
 function notes(evals, f) {
@@ -615,6 +631,12 @@ function resultView(v, f) {
   h += `<tr class="fw-bold"><td>รวม</td>${mains.map(e => `<td class="n">${e.scores ? items(f).reduce((s, it) => s + (e.scores[it.id] || 0), 0) : '–'}</td>`).join('')}
         <td class="n">${num(r.total)}/${r.full}</td><td>ร้อยละ ${num(r.percent)} ${lvBadge(r.level)}</td></tr></tbody></table></div>
     <div class="small text-muted">${mains.map(e => `คนที่ ${e.seat} = ${esc(e.evaluator_name)}`).join(' · ')}</div>`;
+  // เทคนิคการสอนที่กรรมการติ๊ก
+  for (const it of items(f).filter(it => it.checks)) {
+    const es = mains.filter(e => e.comments && e.comments[it.id + '_tech']);
+    if (es.length) h += `<div class="mt-3"><div class="fw-semibold">เทคนิคการสอนที่กรรมการพบ</div>${es.map(e =>
+      `<div class="cm"><div>${esc(e.comments[it.id + '_tech'])}</div><div class="who">${esc(e.evaluator_name)}</div></div>`).join('')}</div>`;
+  }
   // ข้อเสนอแนะรายข้อ
   const cm = items(f).map(it => [it, mains.filter(e => e.comments && e.comments[it.id])]).filter(x => x[1].length);
   if (cm.length) h += `<div class="mt-3"><div class="fw-semibold">ข้อเสนอแนะรายข้อ</div>${cm.map(([it, es]) =>
