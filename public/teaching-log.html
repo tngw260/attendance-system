@@ -207,7 +207,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/common.js?v=20261114a"></script>
+<script src="/js/common.js?v=20261215a"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -237,11 +237,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   catch (e) { if (e.message !== 'unauthorized') fail(e.message); return; }
   if (!META.term.name) return fail('ยังไม่มีภาคเรียนในตารางสอน');
   $('termLabel').textContent = `ภาคเรียนที่ ${META.term.name}`;
-  if (LINK) $('subtitle').textContent = `ครู${META.me.name} · กรอกผ่านลิงก์ส่วนตัว ไม่ต้องล็อกอิน`;
+  if (LINK) $('subtitle').textContent = `${kru(META.me.name)} · กรอกผ่านลิงก์ส่วนตัว ไม่ต้องล็อกอิน`;
   $('week').innerHTML = META.weeks.map(w => `<option value="${w.start}">สัปดาห์ที่ ${w.no} (${dRange(w.start)})</option>`).join('');
   if (META.me.manage) {
     $('tabs').hidden = $('teacherWrap').hidden = false;
-    $('teacher').innerHTML = META.teachers.map(t => `<option value="${t.id}">ครู${esc(t.name)}</option>`).join('');
+    $('teacher').innerHTML = META.teachers.map(t => `<option value="${t.id}">${kru(esc(t.name))}</option>`).join('');
     if (META.me.tid && META.teachers.some(t => t.id === META.me.tid)) $('teacher').value = META.me.tid;
     $('range').innerHTML = '<option value="">ทั้งภาคเรียน (ถึงวันนี้)</option>' +
       META.weeks.filter(w => w.start <= META.today).map(w => `<option value="${w.start}|${w.end}">สัปดาห์ที่ ${w.no} (${dShort(w.start)} – ${dShort(addDays(w.start, 4))})</option>`).join('');
@@ -286,7 +286,7 @@ async function loadWeek() {
   try { WEEK = await api(`/api/tl/week?start=${$('week').value}${tq()}`); }
   catch (e) { showToast(e.message, 'danger'); return; }
   const w = WEEK, st = w.stats;
-  $('tName').textContent = 'ครู' + w.teacher.name;
+  $('tName').textContent = kru(w.teacher.name);
   $('tStat').textContent = st.should ? `· บันทึกแล้ว ${st.done} จาก ${st.should} ครั้ง (${st.percent}%)` : '· ยังไม่มีคาบสอนที่ถึงกำหนดบันทึก';
   $('progBar').style.width = (st.percent || 0) + '%';
   $('btnPending').hidden = !w.pending_count;
@@ -443,7 +443,7 @@ async function openLog(date, lessonId, pf) {
     <label class="form-label small mb-1">แนวทางแก้ไขนักเรียนที่ไม่ผ่านการประเมิน</label>
     <textarea class="form-control" id="f_remedy" rows="2" maxlength="600" ${dis}>${esc(L.remedy || '')}</textarea>
     <div class="form-text">เว้นว่างทั้งสองช่อง = ไม่มีข้อเสนอแนะ</div>
-    ${d.log ? `<div class="small text-muted mt-3">บันทึกโดย ครู${esc(L.teacher_name)}</div>` : ''}`;
+    ${d.log ? `<div class="small text-muted mt-3">บันทึกโดย ${kru(esc(L.teacher_name))}</div>` : ''}`;
   $('mFoot').innerHTML = ro
     ? '<button class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>'
     : `${d.log ? '<button class="btn btn-outline-danger me-auto" onclick="delLog()"><i class="bi bi-trash me-1"></i>ลบ</button>' : ''}
@@ -506,7 +506,7 @@ async function delLog() {
 // ── รับทราบ (ฝ่ายวิชาการ) ───────────────────────────────
 function openAck() {
   const wk = META.weeks.find(w => w.start === WEEK.start);
-  $('ackInfo').innerHTML = `ครู${esc(WEEK.teacher.name)} · สัปดาห์ที่ ${wk ? wk.no : ''} (${dShort(WEEK.start)} – ${dShort(addDays(WEEK.start, 4))})`;
+  $('ackInfo').innerHTML = `${kru(esc(WEEK.teacher.name))} · สัปดาห์ที่ ${wk ? wk.no : ''} (${dShort(WEEK.start)} – ${dShort(addDays(WEEK.start, 4))})`;
   $('ackComment').value = '';
   modal('ackModal').show();
 }
@@ -541,7 +541,7 @@ async function loadSummary() {
   const maxP = Math.max(1, ...s.problems.map(p => p.count));
   const notes = (title, list, fmt) => `<div class="col-lg-6"><div class="card h-100"><div class="card-header">${title} <span class="badge text-bg-secondary">${list.length}</span></div>
     <div class="card-body note-list">${list.length ? list.slice().reverse().map(x =>
-      `<div><span class="text-muted">${dShort(x.date)} คาบ ${esc(x.period)} · ${esc(x.code)} ${esc(x.class_label)} · ครู${esc(x.teacher)}</span><br>${fmt(x)}</div>`).join('')
+      `<div><span class="text-muted">${dShort(x.date)} คาบ ${esc(x.period)} · ${esc(x.code)} ${esc(x.class_label)} · ${kru(esc(x.teacher))}</span><br>${fmt(x)}</div>`).join('')
       : '<div class="text-muted border-0">ไม่มี</div>'}</div></div></div>`;
   $('sumBody').innerHTML = `
     <div class="alert alert-light border small py-2"><i class="bi bi-diagram-3 me-1"></i>เส้นทางรายงาน:
@@ -560,7 +560,7 @@ async function loadSummary() {
       <thead><tr><th class="nm">ครูผู้สอน</th><th>ต้องบันทึก</th><th>บันทึกแล้ว</th><th>ค้าง</th><th>ร้อยละ</th>
         <th title="สอนไม่ได้ตามแผน">ไม่ตามแผน</th>${s.weeks.map(w => `<th title="${dShort(w.start)} – ${dShort(addDays(w.start, 4))}">ส.${w.no}</th>`).join('')}</tr></thead>
       <tbody>${s.teachers.map(t => `<tr>
-        <td class="nm">ครู${esc(t.name)}</td><td>${t.should}</td><td>${t.done}</td>
+        <td class="nm">${kru(esc(t.name))}</td><td>${t.should}</td><td>${t.done}</td>
         <td class="${t.pending ? 'text-danger fw-bold' : ''}">${t.pending}</td><td>${t.percent ?? '–'}</td><td>${t.notplan || ''}</td>
         ${s.weeks.map(w => `<td>${cell(t, w)}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div></div>
@@ -582,7 +582,7 @@ function openTeacherWeek(id, start) {
 
 // ── ลิงก์ครู ───────────────────────────────────────────
 const linkUrl = l => `${location.origin}/tl/${l.token}`;
-const linkText = l => `บันทึกหลังสอน — ครู${l.name}\nเปิดลิงก์นี้เพื่อกรอกบันทึกหลังสอนของตัวเอง (ไม่ต้องล็อกอิน ห้ามส่งต่อ)\n${linkUrl(l)}`;
+const linkText = l => `บันทึกหลังสอน — ${kru(l.name)}\nเปิดลิงก์นี้เพื่อกรอกบันทึกหลังสอนของตัวเอง (ไม่ต้องล็อกอิน ห้ามส่งต่อ)\n${linkUrl(l)}`;
 async function loadLinks() {
   try { LINKS = (await api('/api/tl/links')).links; }
   catch (e) { $('linkBox').innerHTML = `<div class="p-3 text-danger">${esc(e.message)}</div>`; return; }
@@ -590,7 +590,7 @@ async function loadLinks() {
 }
 function renderLinks() {
   $('linkBox').innerHTML = LINKS.map((l, i) => `<div class="d-flex flex-wrap align-items-center gap-2 px-3 py-2 border-bottom">
-    <div style="flex:1 1 14rem;min-width:0"><b>ครู${esc(l.name)}</b>
+    <div style="flex:1 1 14rem;min-width:0"><b>${kru(esc(l.name))}</b>
       ${l.has_account ? '<span class="badge text-bg-light border">มีบัญชี</span>' : ''}
       <div class="lk text-muted">${esc(linkUrl(l))}</div></div>
     <button class="btn btn-sm btn-outline-primary" onclick="copyLink(${i},true)"><i class="bi bi-chat-dots me-1"></i>คัดลอกพร้อมข้อความ</button>
@@ -603,9 +603,9 @@ async function copyText(t) {
   catch { prompt('คัดลอกข้อความนี้', t); }
 }
 function copyLink(i, full) { copyText(full ? linkText(LINKS[i]) : linkUrl(LINKS[i])); }
-function copyAllLinks() { copyText(LINKS.map(l => `ครู${l.name}\n${linkUrl(l)}`).join('\n\n')); }
+function copyAllLinks() { copyText(LINKS.map(l => `${kru(l.name)}\n${linkUrl(l)}`).join('\n\n')); }
 async function renewLink(i) {
-  if (!confirm(`ออกลิงก์ใหม่ให้ครู${LINKS[i].name}? ลิงก์เดิมจะใช้ไม่ได้ทันที`)) return;
+  if (!confirm(`ออกลิงก์ใหม่ให้${kru(LINKS[i].name)}? ลิงก์เดิมจะใช้ไม่ได้ทันที`)) return;
   try {
     const r = await api('/api/tl/links/renew', { method: 'POST', body: JSON.stringify({ teacher_id: LINKS[i].id }) });
     LINKS[i].token = r.token; renderLinks(); showToast(r.message);

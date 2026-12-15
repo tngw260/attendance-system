@@ -24,7 +24,7 @@ import zipfile
 from xml.sax.saxutils import escape
 
 from classlist import DEFAULT_ADVISORS, THAI_MONTHS
-from timetable import DATE_RE, OPEN_END, day_summary, jl, tt_day
+from timetable import DATE_RE, OPEN_END, day_summary, jl, kru, tt_day
 
 GARUDA = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'public', 'img', 'garuda.png')
 MONTH_ABBR = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.']
@@ -516,7 +516,7 @@ def init(app, get_db, login_required, current_user, get_settings):
             sg = signers_of(con, s)
         if a.get('absence_id'):
             m = memos[0]
-            title = f"บันทึกข้อความสอนแทน ครู{m['teacher'].split(' ')[0]} {m['date_from']}"
+            title = f"บันทึกข้อความสอนแทน {kru(m['teacher'].split(' ')[0])} {m['date_from']}"
         else:
             title = f'บันทึกข้อความสอนแทน {day}'
         return memos, title, sg, None

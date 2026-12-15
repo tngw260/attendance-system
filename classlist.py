@@ -23,7 +23,7 @@ import unicodedata
 import zipfile
 from xml.sax.saxutils import escape
 
-from timetable import DATE_RE, jl, term_for_date
+from timetable import DATE_RE, jl, kru, term_for_date
 
 THAI_DAYS = ['จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์']          # isoweekday 1–7
 THAI_MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม',
@@ -35,7 +35,7 @@ CHECK_COLS = 9                                       # ช่องว่าง�
 DEFAULT_ADVISORS = {
     '1/1': 'นางสาวรตนมน พรหมขอม  และนางสาวประภาสิริ ศิษย์นันท์',
     '2/1': 'นางสาวณัฐธิดา ดวงสมร  และนางสาวเสาวณิต ชาญณรงค์',
-    '3/1': 'นางสาวเกษร บัวผุด  และครูคหกรรม',
+    '3/1': 'นางสาวเกษร บัวผุด  และนางสาววิลาวัณย์ วิรัชธนภัณฑ์',
     '4/1': 'นายฐิติวารินทร์ เลี้ยงรักษา  และนายพรเทพ อุ้มชูวัฒนา',
     '5/1': 'นางสาวจันจิรา ธรรมทีโป  และนางสาวเปี่ยมจิตร นางหลาด',
     '6/1': 'นายชยุตม์ คงบัน  และนางสาวพจณิชา บุญเรือน',
@@ -117,8 +117,8 @@ def sub_context(con, date, period, lesson_id):
     t = times.get(period)
     return dict(date=date, date_label=thai_date(date), period=period, time=f"{t['start']}-{t['end']}" if t else '',
                 code=l['code'] or '', subject=(subj['name'] if subj else '') or (l['title'] if not l['code'] else ''),
-                track=l['track'] or '', teacher_ids=tids, teachers=['ครู' + names[i] for i in tids if i in names],
-                sub_id=s['sub_id'] if s else None, sub=('ครู' + names[s['sub_id']]) if s and s['sub_id'] in names else '',
+                track=l['track'] or '', teacher_ids=tids, teachers=[kru(names[i]) for i in tids if i in names],
+                sub_id=s['sub_id'] if s else None, sub=kru(names[s['sub_id']]) if s and s['sub_id'] in names else '',
                 pending=bool(s and s['status'] == 'pending'),
                 classes=[c for c in (parse_class(x) for x in jl(l['classes'], [])) if c])
 

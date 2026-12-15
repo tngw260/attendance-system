@@ -240,6 +240,12 @@ AREAS = {
 PREFIXES = ('นางสาว', 'นาง', 'นาย', 'ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'ว่าที่ ร.ต.', 'ครู')
 
 
+def kru(n):
+    """ "ครู" + ชื่อ — ยกเว้นชื่อที่มีตำแหน่งนำหน้าแล้ว เช่น รองภัคกัญญา (รอง ผอ.) ไม่เป็น ครูรองภัคกัญญา"""
+    n = '' if n is None else str(n)
+    return n if re.match(r'\s*(รอง|ผอ\.|ผู้อำนวยการ)', n) else 'ครู' + n
+
+
 def bare_name(n):
     """ตัดคำนำหน้าและช่องว่างซ้ำ เพื่อจับคู่ชื่อครูกับบัญชีผู้ใช้"""
     n = re.sub(r'\s+', ' ', (n or '')).strip()
@@ -1355,7 +1361,7 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
                 if not tids:
                     plan['warnings'].append(f'{lab}: ยังไม่มีครูผู้สอน (จัดอัตโนมัติจะข้ามวิชานี้)')
                 elif any(not next((t for t in teachers if t['id'] == x), {}).get('active', 1) for x in tids):
-                    plan['warnings'].append(f"{lab}: ครู{new['teachers']} ย้ายออกแล้ว — ใช้ปุ่ม \"โอนวิชา\" ในเงื่อนไขครู")
+                    plan['warnings'].append(f"{lab}: {kru(new['teachers'])} ย้ายออกแล้ว — ใช้ปุ่ม \"โอนวิชา\" ในเงื่อนไขครู")
                 if not o and not track and it['code'][3:4] in ('0', '2') and any(ctracks.get(c) for c in it['classes']):
                     plan['notrack'].append(lab)                    # วิชาเลือก/เพิ่มเติมในห้องที่แยกสาย — ยังเรียนทั้งห้อง
                 if o:
@@ -1920,7 +1926,7 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
             for i in items:
                 if i['sub_id'] and i['sub_id'] != old.get((i['period'], i['lesson_id'])) and (ns := no_sub_of(con, i['sub_id'])):
                     name = con.execute('SELECT name FROM tt_teachers WHERE id=?', (i['sub_id'],)).fetchone()['name']
-                    return jsonify(success=False, message=f'ครู{name.split(" ")[0]}ไม่รับสอนแทน ({ns})'), 409
+                    return jsonify(success=False, message=f'{kru(name.split(" ")[0])}ไม่รับสอนแทน ({ns})'), 409
             final = dict(old)
             for k in clear:
                 final.pop(k, None)
@@ -1930,7 +1936,7 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
             for (p, _), sid in final.items():
                 if sid and (p, sid) in seen:
                     name = (con.execute('SELECT name FROM tt_teachers WHERE id=?', (sid,)).fetchone() or {'name': ''})['name']
-                    return jsonify(success=False, message=f'ครู{name.split(" ")[0]} ถูกจัดสอนแทน 2 ห้องในคาบ {p}'), 409
+                    return jsonify(success=False, message=f'{kru(name.split(" ")[0])} ถูกจัดสอนแทน 2 ห้องในคาบ {p}'), 409
                 seen.add((p, sid))
             for p, lid in clear:
                 con.execute('DELETE FROM tt_subs WHERE date=? AND period=? AND lesson_id=?', (d, p, lid))
@@ -2013,7 +2019,7 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
             if not need or not published(con, sm['term']['id']):
                 return jsonify(success=False, message='คาบนี้ไม่ต้องมีครูสอนแทนแล้ว'), 404
             if need['status']:
-                who = f"ครู{need['sub'].split(' ')[0]}" if need['sub'] else 'ผู้จัดตาราง (ไม่ใช้ครูแทน)'
+                who = f"{kru(need['sub'].split(' ')[0])}" if need['sub'] else 'ผู้จัดตาราง (ไม่ใช้ครูแทน)'
                 return jsonify(success=False, message=f'คาบนี้มีผู้รับแล้ว: {who}', subs=day_subs(con, d)), 409
             if me in need['absent_ids']:
                 return jsonify(success=False, message='คุณมีบันทึกไม่มาในคาบนี้'), 409
@@ -2101,9 +2107,9 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
                 return jsonify(success=False, message='คาบนี้มีผู้รับแล้ว', subs=day_subs(con, d)), 409
             first = names[sid].split(' ')[0]
             if (ns := no_sub_of(con, sid)):
-                return jsonify(success=False, message=f'ครู{first}ไม่รับสอนแทน ({ns})'), 409
+                return jsonify(success=False, message=f'{kru(first)}ไม่รับสอนแทน ({ns})'), 409
             if (why := teacher_busy(con, sid, d, p)):
-                return jsonify(success=False, message=f'ครู{first}ไม่ว่างคาบนี้ ({why})'), 409
+                return jsonify(success=False, message=f'{kru(first)}ไม่ว่างคาบนี้ ({why})'), 409
             # คาบที่จะสอนคืน: คาบสอนของครูคู่แลก ในภาคเรียนที่เผยแพร่ ไม่ใช่วันหยุด และฉันว่าง
             term2 = term_for_date(con, sd, s_)
             wd2 = tt_day(con, sd)
@@ -2113,9 +2119,9 @@ def init(app, get_db, login_required, admin_required, current_user, get_settings
             l2 = con.execute("""SELECT l.* FROM tt_lessons l JOIN tt_slots s ON s.lesson_id=l.id
                                 WHERE l.id=? AND l.term_id=? AND s.day=? AND s.period=?""", (sl, term2['id'], wd2, sp)).fetchone()
             if not l2 or sid not in jl(l2['teacher_ids'], []) or me in jl(l2['teacher_ids'], []) or not jl(l2['classes'], []):
-                return jsonify(success=False, message=f'คาบที่สอนคืนต้องเป็นคาบสอนของครู{first}'), 400
+                return jsonify(success=False, message=f'คาบที่สอนคืนต้องเป็นคาบสอนของ{kru(first)}'), 400
             if (why := teacher_busy(con, me, sd, sp)):
-                who = f"ครู{names[me].split(' ')[0]}" if mgr else 'คุณ'
+                who = f"{kru(names[me].split(' ')[0])}" if mgr else 'คุณ'
                 return jsonify(success=False, message=f'{who}ไม่ว่างคาบที่จะสอนคืน ({why})'), 409
             if con.execute("SELECT 1 FROM tt_subs WHERE kind='swap' AND swap_date=? AND swap_period=? AND swap_lesson_id=?",
                            (sd, sp, sl)).fetchone():

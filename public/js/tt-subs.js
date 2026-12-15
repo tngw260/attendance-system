@@ -60,8 +60,8 @@ const periodLabel = ps => {
 const spanLabel = a => shortDate(a.date_from) + (a.date_to === a.date_from ? '' : a.date_to === OPEN_END ? ' เป็นต้นไป (ยังไม่มีกำหนด)' : ' – ' + shortDate(a.date_to));
 // ครูที่ย้ายออกแล้วไม่อยู่ในตารางเทอมนี้ → ใช้ชื่อจากเซิร์ฟเวอร์ (teacher_names)
 const tFull = id => IDX.teachers[id]?.name || SUB.data?.teacher_names?.[id] || '';
-const tName = id => tFull(id) ? 'ครู' + tFull(id) : `ครู (รหัส ${id})`;
-const tShort = id => tFull(id) ? 'ครู' + tFull(id).split(' ')[0] : `ครู (รหัส ${id})`;
+const tName = id => tFull(id) ? kru(tFull(id)) : `ครู (รหัส ${id})`;
+const tShort = id => tFull(id) ? kru(tFull(id).split(' ')[0]) : `ครู (รหัส ${id})`;
 const noSub = id => ((IDX.teachers[id] || {}).constraints || {}).no_sub || '';   // เหตุผลที่ไม่รับสอนแทน หรือ ''
 
 /* ── ข้อมูลของวัน ── */
@@ -612,7 +612,7 @@ function openAbsenceModal(id) {
     <div class="mb-2"><span class="small text-muted">ครูที่ฝากสอน</span> <b>${esc(tName(a.teacher_id))}</b><input type="hidden" id="abT" value="${a.teacher_id}"></div>` : `
     <label class="form-label small mb-0">ครู</label>
     <select id="abT" class="form-select form-select-sm mb-2"><option value="">— เลือกครู —</option>
-      ${list.map(t => `<option value="${t.id}" ${t.id === a.teacher_id ? 'selected' : ''}>ครู${esc(t.name)}</option>`).join('')}
+      ${list.map(t => `<option value="${t.id}" ${t.id === a.teacher_id ? 'selected' : ''}>${kru(esc(t.name))}</option>`).join('')}
       ${a.teacher_id && !list.some(t => t.id === a.teacher_id) ? `<option value="${a.teacher_id}" selected>${esc(tName(a.teacher_id))}</option>` : ''}</select>`;
   const minD = self ? ` min="${todayLocal()}"` : '';
   const body2 = `
@@ -801,7 +801,7 @@ async function copyLine() {
 async function openResetModal() {
   let r;
   try { r = await apiFetch(`/api/tt/subs/reset?term_id=${T.term.id}`); } catch (e) { alert(e.message); return; }
-  const list = r.absences.map(a => `<li>${esc('ครู' + a.teacher)} — ${esc(a.reason || 'ไม่มา')} · ${esc(spanLabel(a))}</li>`).join('');
+  const list = r.absences.map(a => `<li>${esc(kru(a.teacher))} — ${esc(a.reason || 'ไม่มา')} · ${esc(spanLabel(a))}</li>`).join('');
   showModal('<i class="bi bi-arrow-counterclockwise"></i> รีเซตสถิติสอนแทน', `
     <div class="small mb-2">ลบข้อมูลสอนแทนทั้งหมดของภาคเรียน <b>${esc(T.term.name)}</b> (${shortDate(r.date_from)} – ${shortDate(r.date_to)})
       แล้วสถิติ "จำนวนคาบสอนแทน" จะเริ่มนับใหม่ตั้งแต่ต้นภาคเรียน — ใช้ล้างข้อมูลทดลอง เช่น ก่อนเปิดเทอม หรือหลังสาธิตในที่ประชุม</div>
@@ -839,6 +839,6 @@ async function mySubsBanner() {
   box.innerHTML = `<div class="alert alert-warning py-2 mb-0"><b><i class="bi bi-arrow-left-right me-1"></i>คาบสอนแทนของคุณ</b>
     ${mine.map(s => `<div>${s.date === from ? '<span class="badge bg-danger">วันนี้</span> ' : ''}${isOffer(s) ? '<span class="badge text-bg-info">ขอแลกคาบ รอคุณยืนยัน</span> ' : isPending(s) ? '<span class="badge text-bg-light border">รออนุมัติ</span> ' : ''}${esc(formatThaiDateFull(s.date).replace(/ พ\.ศ\. \d+/, ''))}
       คาบ ${s.period}${P[s.period] ? ` (${esc(P[s.period].start)}-${esc(P[s.period].end)})` : ''} · <b>${esc(s.class_label)} ${esc(s.subject)}</b>
-      แทนครู${esc((IDX.teachers[s.absent_id]?.name || data.teacher_names?.[s.absent_id] || '').split(' ')[0])}${s.note ? ` · ${esc(s.note)}` : ''}</div>`).join('')}</div>`;
+      แทน${kru(esc((IDX.teachers[s.absent_id]?.name || data.teacher_names?.[s.absent_id] || '').split(' ')[0]))}${s.note ? ` · ${esc(s.note)}` : ''}</div>`).join('')}</div>`;
   el('content').prepend(box);
 }

@@ -9,6 +9,9 @@
   } catch (e) {}
 })();
 
+// "ครู" + ชื่อ — ยกเว้นชื่อที่มีตำแหน่งนำหน้าแล้ว เช่น "รองภัคกัญญา" (รอง ผอ.) ไม่เป็น "ครูรองภัคกัญญา" (ตรงกับ kru() ใน timetable.py)
+function kru(n) { n = n == null ? '' : String(n); return /^\s*(รอง|ผอ\.|ผู้อำนวยการ)/.test(n) ? n : 'ครู' + n; }
+
 function toggleTheme() {
   const cur = document.documentElement.dataset.theme || 'light';
   const next = cur === 'dark' ? 'light' : 'dark';

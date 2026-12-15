@@ -358,7 +358,7 @@ function renderEditor() {
   const P = periodsFor(ED.by), issues = allIssues();      // มุมมองรายห้องไม่แสดงคาบของครูหลังเลิกเรียน
   const opts = ED.by === 'class'
     ? IDX.classes.map(c => `<option value="${c}" ${c === ED.key ? 'selected' : ''}>${classShort(c)}</option>`).join('')
-    : T.teachers.map(t => `<option value="${t.id}" ${String(t.id) === ED.key ? 'selected' : ''}>ครู${esc(t.name)}</option>`).join('');
+    : T.teachers.map(t => `<option value="${t.id}" ${String(t.id) === ED.key ? 'selected' : ''}>${kru(esc(t.name))}</option>`).join('');
   // ปัญหาของมุมมองนี้
   const mine = x => x.type === ED.by && String(x.key) === String(ED.key)
                   || (ED.by === 'class' && x.lid && lessonById(x.lid)?.classes.includes(ED.key))
@@ -1113,15 +1113,15 @@ async function openTeacherModal(tid) {
   const transfer = !mine.length ? '' : `
     <hr class="my-2">
     <div class="small fw-bold"><i class="bi bi-arrow-left-right"></i> ครูย้ายออก / เปลี่ยนผู้สอน</div>
-    <div class="small text-muted mb-1">โอนวิชาและกิจกรรมทั้งหมดของครู${esc(first)} (${mine.length} รายการ ${mine.reduce((s, l) => s + l.per_week, 0)} คาบ/สัปดาห์)
+    <div class="small text-muted mb-1">โอนวิชาและกิจกรรมทั้งหมดของ${kru(esc(first))} (${mine.length} รายการ ${mine.reduce((s, l) => s + l.per_week, 0)} คาบ/สัปดาห์)
       เฉพาะภาคเรียน ${esc(T.term.name)} — ตารางภาคเรียนก่อน ๆ ยังเป็นชื่อเดิม</div>
     <select id="tfTo" class="form-select form-select-sm mb-1" onchange="el('tfNameRow').classList.toggle('d-none', this.value !== 'new')">
       <option value="new">ให้ ➕ ครูใหม่ (รอย้ายมา)</option>
-      ${T.teachers.filter(x => x.id !== tid).map(x => `<option value="${x.id}">ให้ ครู${esc(x.name)}</option>`).join('')}</select>
+      ${T.teachers.filter(x => x.id !== tid).map(x => `<option value="${x.id}">ให้ ${kru(esc(x.name))}</option>`).join('')}</select>
     <div id="tfNameRow" class="mb-1"><input id="tfName" class="form-control form-control-sm" maxlength="60" value="ใหม่ (แทน${esc(first)})">
       <div class="form-text mt-0">ชื่อชั่วคราว (คำแรกขึ้นในช่องตาราง เช่น "ครูใหม่") — ครูมาถึงแล้วค่อยแก้เป็นชื่อจริง + ผูกบัญชีผู้ใช้</div></div>
     <div class="form-check small mb-2"><input class="form-check-input" type="checkbox" id="tfOut" checked>
-      <label class="form-check-label" for="tfOut">ครู${esc(first)}ย้ายออกแล้ว (ไม่ต้องแสดงในภาคเรียนถัด ๆ ไป)</label></div>
+      <label class="form-check-label" for="tfOut">${kru(esc(first))}ย้ายออกแล้ว (ไม่ต้องแสดงในภาคเรียนถัด ๆ ไป)</label></div>
     <button type="button" class="btn btn-outline-danger btn-sm" onclick="transferTeacher(${tid})"><i class="bi bi-arrow-left-right"></i> โอนวิชาทั้งหมด</button>`;
   const body = `
     <label class="form-label small mb-0">ชื่อ-นามสกุล</label><input id="tcName" class="form-control form-control-sm mb-2" value="${esc(t.name)}">
@@ -1141,7 +1141,7 @@ async function openTeacherModal(tid) {
     <label class="d-block small mt-2"><input type="checkbox" id="tcNoDbl" ${c.no_double ? 'checked' : ''}> <b>ไม่สอนคาบคู่</b>
       <span class="text-muted">— วิชาของครูคนนี้วางทีละคาบ ไม่เรียนติดกัน 2 คาบ (จัดอัตโนมัติจะแยกให้เอง)</span></label>
     ${transfer}`;
-  showModal(`เงื่อนไขครู${esc(t.name)}`, body,
+  showModal(`เงื่อนไข${kru(esc(t.name))}`, body,
     `<button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button><button class="btn btn-primary btn-sm" onclick="saveTeacher(${tid})"><i class="bi bi-save"></i> บันทึก</button>`);
   document.querySelectorAll('.tc-grid td.tc').forEach(td => td.addEventListener('click', () => td.classList.toggle('off')));
 }
@@ -1161,7 +1161,7 @@ async function transferTeacher(tid) {
   const isNew = el('tfTo').value === 'new', to = +el('tfTo').value || null;
   const name = isNew ? el('tfName').value.trim() : '';
   if (isNew && !name) { alert('ใส่ชื่อครูใหม่ (ชื่อชั่วคราวได้)'); return; }
-  const toLabel = isNew ? 'ครู' + name.replace(/^ครู/, '').trim().split(' ')[0] : teacherShort(to);
+  const toLabel = isNew ? kru(name.replace(/^ครู/, '').trim().split(' ')[0]) : teacherShort(to);
   if (!confirm(`โอนวิชาและกิจกรรมทั้งหมดของ${teacherShort(tid)} ภาคเรียน ${T.term.name} ให้ ${toLabel}?`)) return;
   try {
     const r = await apiFetch(`/api/tt/terms/${T.term.id}/transfer-teacher`, { method: 'POST',
@@ -1476,7 +1476,7 @@ function importPlanHTML(p, rows) {
   const changed = p.update.filter(x => x.changes.length);
   const sec = (icon, title, n, inner, open) => n ? `<details class="mb-2" ${open ? 'open' : ''}><summary class="fw-bold">${icon} ${title} (${n})</summary><div class="small mt-1">${inner}</div></details>` : '';
   const li = arr => `<ul class="mb-0 ps-3">${arr.map(x => `<li>${x}</li>`).join('')}</ul>`;
-  const lesson = x => `<b>${esc(x.label)}</b> · ${x.per_week} คาบ${x.double ? ' <span class="badge bg-secondary">คู่</span>' : ''} · ครู${esc(x.teachers)}${x.track ? ` · <span class="badge text-bg-light border">${esc(x.track)}</span>` : ''}${x.note ? ` <span class="text-muted">(${esc(x.note)})</span>` : ''}`;
+  const lesson = x => `<b>${esc(x.label)}</b> · ${x.per_week} คาบ${x.double ? ' <span class="badge bg-secondary">คู่</span>' : ''} · ${kru(esc(x.teachers))}${x.track ? ` · <span class="badge text-bg-light border">${esc(x.track)}</span>` : ''}${x.note ? ` <span class="text-muted">(${esc(x.note)})</span>` : ''}`;
   const missing = (p.term_areas || []).filter(a => !(p.file_areas || []).includes(a));
   const partialWarn = p.mode === 'replace' && missing.length ? `<div class="alert alert-danger py-2 small">
       ⚠ ไฟล์นี้มีแค่กลุ่มสาระ <b>${esc((p.file_areas || []).map(a => AREA_NAME[a] || a).join(', '))}</b> — ถ้า "แทนรายวิชาเดิมทั้งหมด" วิชาของกลุ่มสาระอื่น
@@ -1493,7 +1493,7 @@ function importPlanHTML(p, rows) {
     ${sec('🔧', 'แก้รหัสวิชาให้ตรงชั้น', p.fixes.length, li(p.fixes.map(esc)), true)}
     ${sec('➕', 'วิชาใหม่ (รอจัดลงตาราง)', p.add.length, li(p.add.map(lesson)))}
     ${sec('✏️', 'วิชาเดิมที่เปลี่ยน (คงช่องในตาราง)', changed.length, li(changed.map(x => `<b>${esc(x.label)}</b> · ${esc(x.changes.join(' · '))}`)))}
-    ${sec('➖', 'รายวิชาเดิมที่ไม่มีในไฟล์ (จะลบ)', p.remove.length, li(p.remove.map(x => `${esc(x.label)} · ครู${esc(x.teachers)}${x.slots ? ` · วางแล้ว ${x.slots} คาบ` : ''}`)))}
+    ${sec('➖', 'รายวิชาเดิมที่ไม่มีในไฟล์ (จะลบ)', p.remove.length, li(p.remove.map(x => `${esc(x.label)} · ${kru(esc(x.teachers))}${x.slots ? ` · วางแล้ว ${x.slots} คาบ` : ''}`)))}
     ${sec('ℹ', 'วิชาเลือก/เพิ่มเติมที่ยังเรียนทั้งห้อง — ถ้าเรียนบางสาย ตั้งที่ปุ่ม "สายการเรียน" หลังนำเข้า', p.notrack.length, li(p.notrack.map(esc)))}
     ${sec('⏭', 'ไม่นำเข้า (นอกตาราง)', p.skip.length, li(p.skip.map(esc)))}`;
 }

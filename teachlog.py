@@ -31,7 +31,7 @@ import json
 import re
 import secrets
 
-from timetable import DATE_RE, jl, term_dates, tt_day
+from timetable import DATE_RE, jl, kru, term_dates, tt_day
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tl_logs (
@@ -194,7 +194,7 @@ def build_sessions(con, settings, d_from, d_to):
                 merged = any(q == p and o['id'] != l['id'] and s['sub_id'] in o['teacher_ids'] and set(o['classes']) & set(l['classes'])
                              for q, o in day)
                 if merged:                        # ฝากรวมสาย: นักเรียนไปเรียนรวมกับสายของครูคนนั้น
-                    cell = ((), 'merge', f"ฝากรวมสายกับครู{names.get(s['sub_id'], '')}")
+                    cell = ((), 'merge', f"ฝากรวมสายกับ{kru(names.get(s['sub_id'], ''))}")
                 else:
                     cell = ((s['sub_id'],), 'swap' if s['kind'] == 'swap' else 'sub', '')
             elif bk:                              # ครูที่ขอแลกคาบ มาสอนคืนในคาบนี้
@@ -385,7 +385,7 @@ def init(app, get_db, login_required, current_user, get_settings):
             d['note'] = KIND_LABEL.get(s['kind'], '') + ('' if need or s['kind'] == 'own' else ' (ไม่บังคับ)')
         else:                                     # คาบของตัวเองที่ไม่ได้สอนเอง
             d['state'] = 'off'
-            d['note'] = s['excuse'] or ' '.join('ครู' + n for n in s['teacher_names']) + (' มาสอนคืน (แลกคาบ)' if s['kind'] == 'swap' else ' สอนแทน')
+            d['note'] = s['excuse'] or ' '.join(kru(n) for n in s['teacher_names']) + (' มาสอนคืน (แลกคาบ)' if s['kind'] == 'swap' else ' สอนแทน')
         if log:
             d['log'] = log_dict(log, full=False)
         return d

@@ -92,7 +92,7 @@
 </div>
 <div id="out"><div class="controls text-muted">กำลังโหลด…</div></div>
 
-<script src="/js/common.js?v=20261114a"></script>
+<script src="/js/common.js?v=20261215a"></script>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = new URLSearchParams(location.search);
@@ -214,7 +214,7 @@ function weekTable() {
 function renderWeek() {
   const table = P.get('table') === '1', w = D.week;
   landscape(table);
-  document.title = `บันทึกหลังสอน สัปดาห์ที่ ${w.no} ครู${D.teacher.name}`;
+  document.title = `บันทึกหลังสอน สัปดาห์ที่ ${w.no} ${kru(D.teacher.name)}`;
   const q = new URLSearchParams(P); table ? q.delete('table') : q.set('table', '1');
   document.getElementById('modeBtns').innerHTML = nameBox() +
     `<a class="btn btn-outline-secondary btn-sm" href="?${q}">${table ? 'แบบฟอร์มรายคาบ (คาบละหน้า)' : 'ตารางสรุปรายสัปดาห์ (แนวนอน)'}</a>`;
@@ -232,7 +232,7 @@ function renderLesson() {
   landscape(false);
   const s0 = D.items[0]?.session;
   if (!s0) return '<div class="paper"><p class="sub">ยังไม่มีคาบสอนของรายวิชานี้</p></div>';
-  document.title = `บันทึกหลังสอน ${s0.code} ${s0.class_label} ครู${D.teacher.name}`;
+  document.title = `บันทึกหลังสอน ${s0.code} ${s0.class_label} ${kru(D.teacher.name)}`;
   const all = P.get('all') === '1';
   const q = new URLSearchParams(P); all ? q.delete('all') : q.set('all', '1');
   const list = (all ? D.items : D.items.filter(i => i.log)).filter(i => i.state !== 'future');

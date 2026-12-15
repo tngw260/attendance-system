@@ -209,7 +209,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/common.js?v=20261110a"></script>
+<script src="/js/common.js?v=20261215a"></script>
 <script>
 let META = null, TAB = 'mine', VISITS = [], CUR = null, EDIT_ID = null, VM_SLOTS = { '': [], pre: [] };
 // เข้าทางลิงก์เฉพาะกิจ /sv/<รหัส> → ไม่ต้องล็อกอิน เห็นเฉพาะนัดนี้ในนามคนในลิงก์
@@ -490,7 +490,7 @@ let OBS_SLOTS = [];
 function observedBox(v) {
   return `<div class="mb-3 p-2 border rounded">
     <div class="fw-semibold mb-1"><i class="bi bi-calendar-check me-1"></i>วันและคาบที่เข้าสังเกตการสอน <span class="text-danger">*</span>
-      <span class="fw-normal text-muted small">เลือกคาบไหนก็ได้ของครู${esc(v.teacher_name)} · กรอกย้อนหลังได้</span></div>
+      <span class="fw-normal text-muted small">เลือกคาบไหนก็ได้ของ${kru(esc(v.teacher_name))} · กรอกย้อนหลังได้</span></div>
     <div class="row g-2"><div class="col-sm-5"><input type="date" class="form-control" id="obsDate" value="${esc(v.pre_date)}" onchange="obsLoad()" aria-label="วันที่เข้าสังเกต"></div>
       <div class="col-sm-7"><select class="form-select" id="obsSlot" onchange="obsSave()" aria-label="คาบที่เข้าสังเกต"><option value="">— เลือกวันที่ก่อน —</option></select></div></div>
     <div class="small text-muted mt-1" id="obsMsg">${v.pre_date ? 'บันทึกไว้: ' + thDate(v.pre_date) + (v.pre_period ? ' คาบ ' + esc(v.pre_period) : '') : 'ยังไม่ได้เลือก'}</div></div>`;
@@ -847,11 +847,11 @@ async function loadAllLinks() {
     for (const l of v.links) {
       const url = `${location.origin}/sv/${l.token}`;
       if (l.seat === 0) add(l.name, v.kind === 'obs'
-        ? { visit: v.id, order: 2, icon: '📋', short: 'ดูผลการสังเกตเพิ่มเติมของตัวเอง', hint: `ผู้สังเกต: ครู${first(peer && peer.name)}`, url }
-        : { visit: v.id, order: 2, icon: '📋', short: 'งานของตัวเอง (ผู้รับการนิเทศ)', hint: `ดูผลการสังเกตจากครู${first(peer && peer.name)} · กรอกข้อมูลก่อนสอน · ดูผลนิเทศภายใน`, url });
-      else if (l.peer) add(l.name, { visit: v.id, order: 1, icon: '👁', short: `เข้าสังเกตการสอนครู${first(v.teacher_name)}`,
+        ? { visit: v.id, order: 2, icon: '📋', short: 'ดูผลการสังเกตเพิ่มเติมของตัวเอง', hint: `ผู้สังเกต: ${kru(first(peer && peer.name))}`, url }
+        : { visit: v.id, order: 2, icon: '📋', short: 'งานของตัวเอง (ผู้รับการนิเทศ)', hint: `ดูผลการสังเกตจาก${kru(first(peer && peer.name))} · กรอกข้อมูลก่อนสอน · ดูผลนิเทศภายใน`, url });
+      else if (l.peer) add(l.name, { visit: v.id, order: 1, icon: '👁', short: `เข้าสังเกตการสอน${kru(first(v.teacher_name))}`,
         hint: 'เข้าคาบไหนก็ได้ · เลือกวันและคาบเองในลิงก์ · กรอกย้อนหลังได้' + (v.kind === 'obs' ? '' : ' · วันนิเทศภายในใช้ลิงก์นี้ให้คะแนนด้วย'), url });
-      else add(l.name, { visit: v.id, order: 3, icon: '🧑‍🏫', short: `กรรมการนิเทศภายในครู${first(v.teacher_name)}`,
+      else add(l.name, { visit: v.id, order: 3, icon: '🧑‍🏫', short: `กรรมการนิเทศภายใน${kru(first(v.teacher_name))}`,
         hint: v.date ? `${thDate(v.date)} คาบ ${v.period}` : 'วันนิเทศภายในจะแจ้งภายหลัง', url });
     }
     if (peer) {
@@ -862,9 +862,9 @@ async function loadAllLinks() {
   }
   PEOPLE_MSG = {};
   const sorted = list => list.slice().sort((a, b) => a.order - b.order);
-  const msg = p => `📋 นิเทศการสอน ภาคเรียนที่ ${term()}\nเรียน ครู${bare(p.name)}\n\n` +
+  const msg = p => `📋 นิเทศการสอน ภาคเรียนที่ ${term()}\nเรียน ${kru(bare(p.name))}\n\n` +
     sorted(p.list).map((j, i) => `${i + 1}) ${j.icon} ${j.short}\n${j.hint}\n${j.url}`).join('\n\n') +
-    `\n\n* กดลิงก์แล้วกรอกได้เลย ไม่ต้องล็อกอิน · ลิงก์สำหรับครู${first(p.name)} เท่านั้น`;
+    `\n\n* กดลิงก์แล้วกรอกได้เลย ไม่ต้องล็อกอิน · ลิงก์สำหรับ${kru(first(p.name))} เท่านั้น`;
   const person = (name, pr, given) => {
     const all = given || jobs[bare(name)]; if (!all) return '';
     // ในการ์ดคู่: เฉพาะงานสังเกต/ผู้รับการนิเทศของนัดในคู่นั้น (ครูที่อยู่ 2 คู่จะไม่เห็นงานซ้ำ)
@@ -872,23 +872,23 @@ async function loadAllLinks() {
     if (!p.list.length) return '';
     const id = 'm' + Object.keys(PEOPLE_MSG).length; PEOPLE_MSG[id] = msg(p);
     return `<div class="lk-person">
-      <div class="lk-head"><b>ครู${esc(bare(p.name))}</b>
+      <div class="lk-head"><b>${kru(esc(bare(p.name)))}</b>
         <button class="btn btn-success" onclick="copyMsg('${id}')"><i class="bi bi-chat-dots me-1"></i>คัดลอกข้อความส่งไลน์${p.list.length > 1 ? ` (รวม ${p.list.length} งาน)` : ''}</button></div>
       ${sorted(p.list).map(j => {
         const jid = 'm' + Object.keys(PEOPLE_MSG).length;
-        PEOPLE_MSG[jid] = `📋 นิเทศการสอน ภาคเรียนที่ ${term()}\nเรียน ครู${bare(p.name)}\n${j.icon} ${j.short}\n${j.hint}\n${j.url}\n\n* กดลิงก์แล้วกรอกได้เลย ไม่ต้องล็อกอิน`;
+        PEOPLE_MSG[jid] = `📋 นิเทศการสอน ภาคเรียนที่ ${term()}\nเรียน ${kru(bare(p.name))}\n${j.icon} ${j.short}\n${j.hint}\n${j.url}\n\n* กดลิงก์แล้วกรอกได้เลย ไม่ต้องล็อกอิน`;
         return `<div class="lk-job"><span class="ico">${j.icon}</span><div class="t"><div>${esc(j.short)}</div><small>${esc(j.hint)}</small></div>
           <a class="btn btn-sm btn-outline-secondary" href="${esc(j.url)}" target="_blank" rel="noopener" title="${esc(j.url)}">เปิดดู</a>
           <button class="btn btn-sm btn-outline-success" onclick="copyMsg('${jid}')" title="คัดลอกเฉพาะงานนี้">คัดลอกงานนี้</button></div>`; }).join('')}
     </div>`;
   };
-  const chip = v => `<span class="badge rounded-pill ${v.pre_done ? 'text-bg-success' : 'text-bg-light border'}">ครู${esc(first(v.teacher_name))}: ${v.pre_done ? 'ถูกสังเกตแล้ว' : 'รอสังเกต'}</span>`;
+  const chip = v => `<span class="badge rounded-pill ${v.pre_done ? 'text-bg-success' : 'text-bg-light border'}">${kru(esc(first(v.teacher_name)))}: ${v.pre_done ? 'ถูกสังเกตแล้ว' : 'รอสังเกต'}</span>`;
   let n = 0, html = `<div class="alert alert-info"><i class="bi bi-info-circle me-1"></i><b>วิธีใช้:</b> กดปุ่มเขียว <b>"คัดลอกข้อความส่งไลน์"</b> ของครูแต่ละคน แล้ววางในไลน์ส่วนตัวของครูคนนั้น
       — ข้อความมีลิงก์ครบทุกงานของครูคนนั้นแล้ว · ลิงก์ของใครของมัน ไม่ต้องล็อกอิน · ลิงก์หลุดไปถึงคนอื่น: เปิดนัดนั้นแล้วกด <i class="bi bi-arrow-repeat"></i> ออกลิงก์ใหม่</div>`;
   for (const [key, pr] of pairs) {
     n++;
     const [a, b] = pr.names.map(bare);                 // ลำดับตามที่สร้างนัด (ตรงกับรายชื่อคู่ของโรงเรียน)
-    html += `<div class="sec"><h2>คู่ที่ ${n} · ครู${esc(first(a))} ↔ ครู${esc(first(b))} <span class="ms-1">${pr.visits.map(chip).join(' ')}</span></h2>
+    html += `<div class="sec"><h2>คู่ที่ ${n} · ${kru(esc(first(a)))} ↔ ${kru(esc(first(b)))} <span class="ms-1">${pr.visits.map(chip).join(' ')}</span></h2>
       <div class="body py-1">${person(a, pr)}${person(b, pr)}</div></div>`;
   }
   // กรรมการนิเทศภายในอีก 2 คนของแต่ละนัด (ไม่อยู่ในการ์ดคู่) รวมไว้ท้ายหน้า รายคน

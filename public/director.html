@@ -860,6 +860,7 @@ function renderTeachers(t) {
   if (!t || !t.absences || !t.absences.length) { sec.style.display = 'none'; return; }
   sec.style.display = '';
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const kru = n => /^\s*(รอง|ผอ\.|ผู้อำนวยการ)/.test(String(n ?? '')) ? String(n ?? '') : 'ครู' + (n ?? '');   // รอง ผอ. ไม่ต้องมี "ครู" นำหน้า (เหมือน common.js)
   const need = t.needs.length, done = t.needs.filter(n => n.decided).length;
   const when = a => (a.periods && a.periods.length ? 'คาบ ' + a.periods.join(', ') : 'ทั้งวัน')
     + (a.date_to === '9999-12-31' ? ' · ยังไม่มีกำหนดกลับ' : a.date_from !== a.date_to ? ` · ถึง ${formatThaiDate(a.date_to)}` : '');
@@ -868,7 +869,7 @@ function renderTeachers(t) {
       <div class="stu-list-item">
         <div class="num-circle" style="background:#6f42c1;">${i + 1}</div>
         <div class="flex-grow-1">
-          <div class="stu-name">ครู${esc(a.name)}</div>
+          <div class="stu-name">${kru(esc(a.name))}</div>
           <div class="stu-meta">${esc(when(a))}${a.note ? ' • ' + esc(a.note) : ''}</div>
         </div>
         <div class="stu-badge" style="background:#6f42c1;color:white;">${esc(a.reason || 'ไม่มา')}</div>
@@ -881,9 +882,9 @@ function renderTeachers(t) {
         <tbody>${t.needs.map(n => `<tr>
           <td class="text-nowrap">${n.period}${n.time ? ` <span class="text-muted small">${esc(n.time)}</span>` : ''}</td>
           <td class="text-nowrap">${esc(n.class_label)}</td><td>${esc(n.subject)}</td>
-          <td class="text-nowrap">${n.absent.map(x => 'ครู' + esc(String(x).split(' ')[0])).join(', ')}</td>
-          <td>${n.decided ? (n.sub ? 'ครู' + esc(n.sub.split(' ')[0]) : 'ไม่มีครูแทน') + (n.note ? ` <span class="text-muted small">(${esc(n.note)})</span>` : '')
-                          : n.status === 'pending' ? 'ครู' + esc(n.sub.split(' ')[0]) + ' <span class="badge text-bg-warning">รออนุมัติ</span>'
+          <td class="text-nowrap">${n.absent.map(x => kru(esc(String(x).split(' ')[0]))).join(', ')}</td>
+          <td>${n.decided ? (n.sub ? kru(esc(n.sub.split(' ')[0])) : 'ไม่มีครูแทน') + (n.note ? ` <span class="text-muted small">(${esc(n.note)})</span>` : '')
+                          : n.status === 'pending' ? kru(esc(n.sub.split(' ')[0])) + ' <span class="badge text-bg-warning">รออนุมัติ</span>'
                           : '<span class="text-danger fw-bold">ยังไม่จัด</span>'}</td></tr>`).join('')}</tbody></table></div>`
       : '<div class="text-muted small mt-2">วันนี้ไม่มีคาบที่ต้องจัดครูสอนแทน</div>');
 }

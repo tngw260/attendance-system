@@ -222,7 +222,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-<script src="/js/common.js?v=20261102h"></script>
+<script src="/js/common.js?v=20261215a"></script>
 <script>
 let T = null;                 // ข้อมูลภาคเรียนที่เปิดอยู่ (จาก /api/tt/terms/:id)
 let IDX = null;               // ดัชนีค้นเร็ว
@@ -327,7 +327,7 @@ function fillPicker() {
   if (view.mode === 'teacher') {
     el('pickLabel').textContent = 'ครู'; el('allLabel').textContent = 'คน';
     const list = T.teachers.filter(t => IDX.byTeacher[t.id]);
-    sel.innerHTML = list.map(t => `<option value="${t.id}">ครู${esc(t.name)}${t.id === T.me ? ' (ฉัน)' : ''}</option>`).join('');
+    sel.innerHTML = list.map(t => `<option value="${t.id}">${kru(esc(t.name))}${t.id === T.me ? ' (ฉัน)' : ''}</option>`).join('');
     if (!list.some(t => String(t.id) === view.key)) view.key = String((list[0] || {}).id || '');
   } else if (view.mode === 'class') {
     el('pickLabel').textContent = 'ห้อง / สาย';
@@ -393,7 +393,7 @@ function classLabel(l) {
   return l.track ? `${s} ${l.track}` : s;
 }
 const lessonName = l => l.code || l.title;
-const teacherShort = id => { const t = IDX.teachers[id]; return t ? 'ครู' + t.name.split(' ')[0] : ''; };
+const teacherShort = id => { const t = IDX.teachers[id]; return t ? kru(t.name.split(' ')[0]) : ''; };
 const isMeeting = l => /^ประชุม/.test(l.title || '');
 // คาบของครูหลังเลิกเรียน (เช่น PLC คาบ 8-9) — ต่อท้ายคาบเรียน ขึ้นเฉพาะตารางครู
 const isStaffPeriod = p => (T.term.config.periods.find(x => x.no === p) || {}).teacher_only === true;
@@ -476,7 +476,7 @@ function pageHTML(mode, key) {
   const termName = T.term.name, school = T.school.name || '';
   if (mode === 'teacher') {
     const t = IDX.teachers[key];
-    title = `ตารางสอนครู${t ? esc(t.name).replace(' ', '&nbsp; ') : ''} ภาคเรียนที่ ${esc(termName)} ${esc(school)}`;
+    title = `ตารางสอน${kru(t ? esc(t.name).replace(' ', '&nbsp; ') : '')} ภาคเรียนที่ ${esc(termName)} ${esc(school)}`;
     const c = teacherCounts(+key);
     box = `<div class="tt-box">คาบสอน <u>${c.teach}</u> คาบ<br>กิจกรรม <u>${c.act}</u> คาบ<br>${c.staff ? `${esc(staffLabel())} <u>${c.staff}</u> คาบ<br>` : ''}รวม <u>${c.teach + c.act + c.staff}</u> คาบ</div>`;
   } else {
@@ -582,7 +582,7 @@ function loadHTML() {
     const c = teacherCounts(t.id);
     const subj = T.lessons.filter(l => l.teacher_ids.includes(t.id) && l.kind === 'subject')
       .map(l => `<span class="badge text-bg-light border me-1 mb-1">${esc(lessonName(l))} ${esc(classLabel(l))} · ${l.slots.length}</span>`).join('');
-    return `<tr><td class="text-center">${i + 1}</td><td class="fw-600">ครู${esc(t.name)}${t.id === T.me ? ' <span class="badge bg-info">ฉัน</span>' : ''}</td>
+    return `<tr><td class="text-center">${i + 1}</td><td class="fw-600">${kru(esc(t.name))}${t.id === T.me ? ' <span class="badge bg-info">ฉัน</span>' : ''}</td>
       <td class="text-center">${c.teach}</td><td class="text-center">${c.act}</td>${hasStaff ? `<td class="text-center">${c.staff}</td>` : ''}<td class="text-center fw-bold">${c.teach + c.act + c.staff}</td><td>${subj}</td></tr>`;
   }).join('');
   return `<div class="container"><div class="card"><div class="card-body">
@@ -651,7 +651,7 @@ function wordDoc(all) {
   let name;
   if (!all) {
     const { cls, tr } = splitKey(view.key);
-    name = view.mode === 'teacher' ? `ตารางสอนครู${((IDX.teachers[view.key] || {}).name || '').split(' ')[0]}` : `ตารางเรียน ${classShort(cls)}${tr ? ' ' + tr : ''}`;
+    name = view.mode === 'teacher' ? `ตารางสอน${kru(((IDX.teachers[view.key] || {}).name || '').split(' ')[0])}` : `ตารางเรียน ${classShort(cls)}${tr ? ' ' + tr : ''}`;
   } else name = view.mode === 'teacher' ? 'ตารางสอนครูทุกคน' : 'ตารางเรียนทุกห้อง';
   name = `${name} ภาคเรียน ${T.term.name}`.replace(/[\\/:*?"<>|]/g, '-').replace(/\s+/g, ' ').trim() + '.docx';
   return ttDocx.download(keys.map(k => pageHTML(view.mode, k)), name);
@@ -677,9 +677,9 @@ async function printDoc(all) {
   if (all) setTimeout(render, 500);
 }
 </script>
-<script src="/js/tt-editor.js?v=35"></script>
+<script src="/js/tt-editor.js?v=36"></script>
 <script src="/js/tt-docx.js?v=3"></script>
 <script src="/js/tt-solver.js?v=15"></script>
-<script src="/js/tt-subs.js?v=17"></script>
+<script src="/js/tt-subs.js?v=18"></script>
 </body>
 </html>
