@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>ประชาสัมพันธ์ — ตรวจก่อนลงเพจ</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="/css/style.css?v=20261102f" rel="stylesheet">
+  <style>
+    .flow { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; font-size: .85rem; color: var(--text-muted, #6c757d); }
+    .flow b { color: inherit; }
+    .st-tabs { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .st-tabs .btn { border-radius: 99px; }
+    .pr-card { display: flex; gap: .8rem; width: 100%; text-align: left; padding: .65rem; margin-bottom: .55rem; color: inherit;
+               background: var(--surface, #fff); border: 1px solid var(--border, #dfe9e2); border-left-width: 6px; border-radius: 14px; }
+    .pr-card:hover { box-shadow: var(--card-shadow, 0 2px 10px rgba(0,0,0,.08)); }
+    .pr-card .th { flex: 0 0 76px; height: 76px; border-radius: 10px; object-fit: cover; background: #eef2ef; }
+    .pr-card .bd { flex: 1 1 auto; min-width: 0; }
+    .pr-card .t { font-weight: 700; overflow-wrap: anywhere; }
+    .pr-card .s { font-size: .85rem; color: var(--text-muted, #6c757d); }
+    .pr-card.review { border-left-color: #f0ad00; } .pr-card.revise { border-left-color: #dc3545; }
+    .pr-card.approved { border-left-color: #198754; } .pr-card.posted { border-left-color: #0d6efd; }
+    .pr-card.cancelled { border-left-color: #adb5bd; opacity: .7; }
+    .badge.review { background: #fff1c2; color: #7a5600; } .badge.revise { background: #fde2e1; color: #b42318; }
+    .badge.approved { background: #d9f2e1; color: #17653a; } .badge.posted { background: #dbe8ff; color: #0b4fb3; }
+    .badge.cancelled { background: #e9ecef; color: #555; }
+    .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
+    .gal a { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border, #dfe9e2); background: #f4f6f5; }
+    .gal img { width: 100%; height: 170px; object-fit: contain; display: block; }
+    .gal.big { grid-template-columns: 1fr; }
+    .gal.big img { height: auto; max-height: none; }
+    .cap { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2, #f4f6f5); border-radius: 12px; padding: .7rem .85rem; }
+    .note { white-space: pre-wrap; border-radius: 12px; padding: .6rem .8rem; }
+    .ev { font-size: .85rem; padding: .3rem 0; border-bottom: 1px dashed var(--border, #dfe9e2); }
+    .prev-row { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .prev-row .pi { position: relative; width: 92px; height: 92px; border-radius: 10px; overflow: hidden; border: 1px solid var(--border, #dfe9e2); }
+    .prev-row .pi img { width: 100%; height: 100%; object-fit: cover; }
+    .prev-row .pi button { position: absolute; top: 2px; right: 2px; padding: 0 .3rem; line-height: 1.2; }
+    .prev-row .pi small { position: absolute; left: 0; bottom: 0; right: 0; background: rgba(0,0,0,.55); color: #fff; font-size: .65rem; text-align: center; }
+    .act-box { border: 2px solid; border-radius: 14px; padding: .8rem; margin: 1rem 0; }
+    .act-box.review { border-color: #f0ad00; background: #fffaf0; } .act-box.post { border-color: #198754; background: #f3fbf6; }
+    .act-box.revise { border-color: #dc3545; background: #fff6f5; }
+    body.dir-mode nav.navbar { display: none; }
+    [data-bs-theme="dark"] .act-box.review, [data-bs-theme="dark"] .act-box.post, [data-bs-theme="dark"] .act-box.revise { background: transparent; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-expand-lg navbar-dark no-print">
+  <div class="container">
+    <a class="navbar-brand" href="/"><i class="bi bi-mortarboard-fill me-2"></i>ตะกั่วทุ่งงานทวีวิทยาคม</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto"></ul>
+      <div id="userBadge" class="d-flex align-items-center"></div>
+    </div>
+  </div>
+</nav>
+
+<div class="page-header no-print">
+  <div class="container">
+    <h1><i class="bi bi-megaphone me-2"></i>ประชาสัมพันธ์</h1>
+    <div class="subtitle" id="subtitle">ทุกข่าวต้องผ่านรอง ผอ. ตรวจก่อนลงเพจโรงเรียน</div>
+  </div>
+</div>
+
+<div class="container pb-5">
+  <div id="alertBox"></div>
+
+  <div class="flow mb-3">
+    <span>① <b>ส่งตรวจ</b></span><i class="bi bi-arrow-right"></i>
+    <span>② <b>รอง ผอ. ตรวจ</b> (อนุมัติ / ขอแก้)</span><i class="bi bi-arrow-right"></i>
+    <span>③ <b>ลงเพจ</b></span>
+    <span class="ms-auto" id="roleLine"></span>
+  </div>
+
+  <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
+    <div class="st-tabs" id="stTabs"></div>
+    <div class="ms-auto d-flex gap-2">
+      <button class="btn btn-outline-secondary" id="btnCfg" onclick="openCfg()" hidden><i class="bi bi-gear me-1"></i>ตั้งค่า</button>
+      <button class="btn btn-primary" id="btnNew" onclick="openForm()" hidden><i class="bi bi-plus-lg me-1"></i>ส่งข่าวให้รองตรวจ</button>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</div>
+
+<!-- รายละเอียด -->
+<div class="modal fade" id="mDetail" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-fullscreen-md-down modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="dTitle"></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="dBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ส่งตรวจ / ส่งฉบับแก้ -->
+<div class="modal fade" id="mForm" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-lg modal-fullscreen-md-down modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="fTitle">ส่งข่าวให้รองตรวจ</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label fw-bold">ชื่อเรื่อง <span class="text-danger">*</span></label>
+          <input class="form-control" id="fName" maxlength="200" placeholder="เช่น จดหมายข่าวฉบับที่ 5 เดือนธันวาคม 2569">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">ภาพที่จะลงเพจ <span class="text-danger">*</span></label>
+          <div class="small text-muted mb-1">เลือกได้หลายภาพ (JPG / PNG) หรือไฟล์ PDF จาก Canva — PDF จะแปลงเป็นภาพหน้าละ 1 ภาพให้เอง · ไม่เกิน 12 ภาพ</div>
+          <div class="form-check mb-2" id="keepWrap" hidden>
+            <input class="form-check-input" type="checkbox" id="fKeep" onchange="renderPrev()">
+            <label class="form-check-label" for="fKeep">ใช้ภาพฉบับเดิม (แก้แค่ข้อความ) — ภาพที่เลือกเพิ่มจะต่อท้าย</label>
+          </div>
+          <input class="form-control" type="file" id="fFiles" multiple accept="image/*,application/pdf" onchange="addFiles(this)">
+          <div class="small text-muted mt-1" id="fWork"></div>
+          <div class="prev-row mt-2" id="fPrev"></div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">แคปชัน (ข้อความโพสต์)</label>
+          <textarea class="form-control" id="fCap" rows="6" maxlength="5000" placeholder="ข้อความที่จะลงพร้อมภาพ ใส่ #แฮชแท็ก ได้"></textarea>
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-sm-6">
+            <label class="form-label fw-bold">อยากให้ลงวันที่</label>
+            <input class="form-control" type="date" id="fDate">
+          </div>
+          <div class="col-sm-6 d-flex align-items-end">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="fUrgent">
+              <label class="form-check-label" for="fUrgent">🔥 ข่าวด่วน</label>
+            </div>
+          </div>
+        </div>
+        <div class="mb-2" id="fNoteWrap" hidden>
+          <label class="form-label fw-bold">แก้อะไรไปบ้าง (บอกรอง)</label>
+          <input class="form-control" id="fNote" maxlength="1000" placeholder="เช่น แก้คำผิดตามที่รองแจ้ง เปลี่ยนภาพหน้า 2">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary" id="fSend" onclick="sendForm()"><i class="bi bi-send me-1"></i>ส่งให้รองตรวจ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ตั้งค่า (แอดมิน) -->
+<div class="modal fade" id="mCfg" tabindex="-1">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header"><h5 class="modal-title">ตั้งค่าประชาสัมพันธ์</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+        <div class="fw-bold mb-1">ผู้ตรวจ (กดอนุมัติ / ขอแก้ได้)</div>
+        <div id="cfgRev" class="mb-3"></div>
+        <div class="fw-bold mb-1">ผู้ลงเพจ <span class="small text-muted fw-normal">(แอดมินลงได้อยู่แล้ว)</span></div>
+        <div id="cfgPost" class="mb-3"></div>
+        <div class="fw-bold mb-1">ลิงก์ให้ ผอ. ดู (ดูอย่างเดียว)</div>
+        <div class="small text-muted mb-2">ใช้รหัสเดียวกับหน้าภาพรวมสำหรับ ผอ.</div>
+        <button class="btn btn-sm btn-success" onclick="copyDirLink()"><i class="bi bi-line me-1"></i>คัดลอกลิงก์ส่ง ผอ.</button>
+      </div>
+      <div class="modal-footer"><button class="btn btn-primary" onclick="saveCfg()">บันทึก</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/common.js?v=20261217a"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
+const params = new URLSearchParams(location.search);
+const DKEY = params.get('key') || '';                         // ผอ. เข้าทางลิงก์หน้า ผอ. → ดูอย่างเดียว
+const kq = (sep = '?') => DKEY ? `${sep}key=${encodeURIComponent(DKEY)}` : '';
+const api = (url, opt) => apiFetch(url + kq(url.includes('?') ? '&' : '?'), opt);
+const imgUrl = (id, dl) => `/api/pr/img/${id}?${dl ? 'dl=1' : ''}${DKEY ? `${dl ? '&' : ''}key=${encodeURIComponent(DKEY)}` : ''}`;
+// ชื่อจากบัญชีผู้ใช้: มีคำนำหน้าอยู่แล้ว (นาย/นาง/ครู/รอง/ผอ.) ใช้ตามนั้น ไม่งั้นเติม "ครู"
+const who = n => {
+  if (/^\s*(นาย|นาง|ครู|รอง|ผอ\.|ผู้อำนวยการ|ผู้ดูแล)/.test(n || '')) return n || '';
+  if (META && META.reviewers.some(r => r.full_name && r.full_name === n)) return 'รอง' + n;     // ผู้ตรวจ = รอง ผอ.
+  return kru(n);
+};
+const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const dTh = s => { if (!s) return ''; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
+const dtTh = s => s ? `${dTh(s)} ${s.slice(11, 16)} น.` : '';
+const TABS = [['active', 'กำลังดำเนินการ'], ['review', 'รอรองตรวจ'], ['revise', 'ขอแก้'], ['approved', 'อนุมัติ รอลงเพจ'], ['posted', 'ลงเพจแล้ว'], ['', 'ทั้งหมด']];
+const ACT = { submit: 'ส่งตรวจ', revise_submit: 'ส่งฉบับแก้', approve: '✅ อนุมัติ', revise: '🔴 ขอแก้', posted: '📢 ลงเพจ', cancel: 'ยกเลิก', reopen: 'เปิดใหม่' };
+
+let META = null, TAB = 'active', CUR = null, FORM = { files: [], pid: null, oldImgs: [] };
+
+document.addEventListener('DOMContentLoaded', async () => {
+  if (DKEY) document.body.classList.add('dir-mode'); else await loadCurrentUser();
+  try { META = await api('/api/pr/me'); }
+  catch (e) { if (e.message !== 'unauthorized') fail(e.message); return; }
+  const me = META.me;
+  if (me.director) { $('subtitle').innerHTML = `สำหรับท่านผู้อำนวยการ — ดูอย่างเดียว · <a class="link-light" href="/director.html?key=${encodeURIComponent(DKEY)}">กลับหน้าภาพรวม</a>`; TAB = 'posted'; }
+  $('btnNew').hidden = me.director;
+  $('btnCfg').hidden = !me.admin;
+  const roles = [me.reviewer && '<span class="badge text-bg-warning">ผู้ตรวจ</span>', me.poster && '<span class="badge text-bg-success">ผู้ลงเพจ</span>',
+                 me.director && '<span class="badge text-bg-info">ผอ. ดูอย่างเดียว</span>'].filter(Boolean);
+  const revNames = META.reviewers.map(r => r.full_name || r.username).join(', ');
+  $('roleLine').innerHTML = (roles.length ? 'คุณเป็น ' + roles.join(' ') + ' · ' : '') + `ผู้ตรวจ: ${esc(revNames || '—')}`;
+  if (me.admin && META.reviewers.some(r => !r.exists))
+    $('alertBox').innerHTML = `<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>ยังไม่มีบัญชีผู้ใช้ชื่อ
+      <b>${esc(META.reviewers.filter(r => !r.exists).map(r => r.username).join(', '))}</b> — สร้างบัญชีที่หน้า "ผู้ใช้" หรือเลือกผู้ตรวจใหม่ในปุ่มตั้งค่า</div>`;
+  if (me.reviewer) TAB = 'review'; else if (me.poster && !me.director) TAB = 'active';
+  if (params.get('tab')) TAB = params.get('tab');
+  renderTabs(); await loadList();
+  if (params.get('id')) openDetail(Number(params.get('id')));
+});
+
+function fail(msg) { $('alertBox').innerHTML = `<div class="alert alert-warning">${esc(msg)}</div>`; }
+
+function renderTabs(counts = {}) {
+  const n = k => k === 'active' ? (counts.review || 0) + (counts.revise || 0) + (counts.approved || 0)
+               : k === '' ? Object.values(counts).reduce((a, b) => a + b, 0) : (counts[k] || 0);
+  $('stTabs').innerHTML = TABS.map(([k, l]) => `<button class="btn btn-sm ${TAB === k ? 'btn-primary' : 'btn-outline-primary'}" onclick="setTab('${k}')">
+    ${l}${n(k) ? ` <span class="badge ${TAB === k ? 'text-bg-light' : 'text-bg-primary'}">${n(k)}</span>` : ''}</button>`).join('');
+}
+function setTab(k) { TAB = k; loadList(); }
+
+async function loadList() {
+  let r;
+  try { r = await api('/api/pr/posts?status=' + TAB); } catch (e) { return fail(e.message); }
+  renderTabs(r.counts);
+  if (!r.posts.length) {
+    $('list').innerHTML = `<div class="text-center text-muted py-5"><i class="bi bi-inbox fs-1 d-block mb-2"></i>ไม่มีรายการ</div>`;
+    return;
+  }
+  $('list').innerHTML = r.posts.map(p => `<button class="pr-card ${p.status}" onclick="openDetail(${p.id})">
+    ${p.images.length ? `<img class="th" loading="lazy" src="${imgUrl(p.images[0])}" alt="">` : '<div class="th"></div>'}
+    <div class="bd">
+      <div class="t">${p.urgent ? '🔥 ' : ''}${esc(p.title)}</div>
+      <div class="s"><span class="badge ${p.status}">${esc(p.status_th)}</span>
+        ${p.version > 1 ? `<span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>` : ''}
+        ${p.images.length} ภาพ · ${esc(who(p.owner_name))}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</div>
+      ${p.status === 'revise' && p.review_note ? `<div class="s text-danger">รอง: ${esc(p.review_note.slice(0, 120))}</div>` : ''}
+      ${p.status === 'posted' ? `<div class="s">ลงเพจ ${dtTh(p.posted_at)}</div>` : `<div class="s">อัปเดต ${dtTh(p.updated_at)}</div>`}
+    </div></button>`).join('');
+}
+
+// ── รายละเอียด ─────────────────────────────────────────
+async function openDetail(id) {
+  try { CUR = await api('/api/pr/posts/' + id); } catch (e) { return showToast(e.message, 'danger'); }
+  renderDetail(); modal('mDetail').show();
+}
+function gallery(imgs, big) {
+  return `<div class="gal ${big ? 'big' : ''}">${imgs.map(i => `<a href="${imgUrl(i.id)}" target="_blank" rel="noopener"><img loading="lazy" src="${imgUrl(i.id)}" alt="${esc(i.name)}"></a>`).join('')}</div>`;
+}
+function renderDetail() {
+  const p = CUR, me = META.me, cur = p.versions[String(p.version)] || [];
+  $('dTitle').innerHTML = `${p.urgent ? '🔥 ' : ''}${esc(p.title)}`;
+  let h = `<div class="mb-2"><span class="badge ${p.status} fs-6">${esc(p.status_th)}</span>
+    <span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>
+    <span class="small text-muted ms-1">ส่งโดย ${esc(who(p.owner_name))}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</span></div>`;
+
+  if (p.status === 'revise' && p.review_note)
+    h += `<div class="note alert-danger alert mb-3"><b>รองขอแก้ (${esc(who(p.reviewed_by))} ${dtTh(p.reviewed_at)}):</b>\n${esc(p.review_note)}</div>`;
+  if ((p.status === 'approved' || p.status === 'posted') && p.review_note)
+    h += `<div class="note alert alert-success mb-3"><b>ความเห็นรอง:</b> ${esc(p.review_note)}</div>`;
+  if (p.status === 'posted')
+    h += `<div class="alert alert-primary py-2">📢 ลงเพจแล้ว ${dtTh(p.posted_at)} โดย ${esc(who(p.posted_by))}
+      ${p.post_url ? `· <a href="${esc(p.post_url)}" target="_blank" rel="noopener">เปิดโพสต์</a>` : ''}</div>`;
+
+  // ── กล่องงานตามบทบาท ──
+  if (me.reviewer && p.status === 'review') {
+    h += `<div class="act-box review"><div class="fw-bold mb-2"><i class="bi bi-clipboard-check me-1"></i>ตรวจฉบับที่ ${p.version}</div>
+      <textarea class="form-control mb-2" id="rvNote" rows="3" placeholder="ความเห็น / ต้องแก้ตรงไหน (ขอแก้ต้องพิมพ์)"></textarea>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-success flex-fill" onclick="review('approve')"><i class="bi bi-check-circle me-1"></i>อนุมัติ ลงเพจได้</button>
+        <button class="btn btn-outline-danger flex-fill" onclick="review('revise')"><i class="bi bi-pencil me-1"></i>ขอแก้</button>
+      </div></div>`;
+  }
+  if (me.poster && p.status === 'approved') {
+    h += `<div class="act-box post"><div class="fw-bold mb-2"><i class="bi bi-facebook me-1"></i>ลงเพจ (รองอนุมัติแล้ว ${dtTh(p.reviewed_at)})</div>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <button class="btn btn-outline-success" onclick="copyText(CUR.caption)"><i class="bi bi-clipboard me-1"></i>คัดลอกแคปชัน</button>
+        <button class="btn btn-outline-success" onclick="downloadAll()"><i class="bi bi-download me-1"></i>ดาวน์โหลดภาพ ${cur.length} ภาพ</button>
+        ${navigator.canShare ? `<button class="btn btn-outline-primary" onclick="shareImgs()"><i class="bi bi-share me-1"></i>แชร์ภาพไปแอป Facebook</button>` : ''}
+      </div>
+      <div class="small text-muted mb-2">โพสต์บนเพจเสร็จแล้ว วางลิงก์โพสต์ (ไม่ใส่ก็ได้) แล้วกดบันทึก</div>
+      <div class="input-group"><input class="form-control" id="postUrl" placeholder="https://www.facebook.com/...">
+        <button class="btn btn-success" onclick="markPosted()"><i class="bi bi-check2-all me-1"></i>ลงเพจแล้ว</button></div></div>`;
+  }
+  if (p.can_edit && p.status === 'revise') {
+    h += `<div class="act-box revise"><div class="fw-bold mb-2">แก้ตามที่รองแจ้ง แล้วส่งใหม่</div>
+      <button class="btn btn-danger" onclick="openForm(CUR)"><i class="bi bi-arrow-repeat me-1"></i>ส่งฉบับแก้</button></div>`;
+  }
+
+  h += `<div class="fw-bold mt-3 mb-2">ภาพ (${cur.length})</div>${gallery(cur, cur.length === 1)}`;
+  h += `<div class="fw-bold mt-3 mb-2 d-flex align-items-center">แคปชัน
+          ${p.caption ? '<button class="btn btn-sm btn-link ms-auto" onclick="copyText(CUR.caption)">คัดลอก</button>' : ''}</div>
+        <div class="cap">${p.caption ? esc(p.caption) : '<span class="text-muted">— ไม่มี —</span>'}</div>`;
+
+  // ฉบับก่อน ๆ
+  const olds = Object.keys(p.versions).map(Number).filter(v => v !== p.version).sort((a, b) => b - a);
+  if (olds.length) {
+    h += `<details class="mt-3"><summary class="fw-bold">ฉบับก่อนหน้า (${olds.length})</summary>
+      ${olds.map(v => `<div class="mt-2 small fw-bold">ฉบับที่ ${v}</div>${gallery(p.versions[v])}`).join('')}</details>`;
+  }
+
+  // ส่ง LINE
+  const line = lineText();
+  const self = (p.status === 'review' && me.reviewer) || (p.status === 'approved' && me.poster) || (p.status === 'revise' && p.owner_id === me.uid);
+  if (line && !me.director && !self)
+    h += `<div class="mt-3 d-flex flex-wrap gap-2"><button class="btn btn-success btn-sm" onclick="shareLine()"><i class="bi bi-line me-1"></i>${esc(line.label)}</button></div>`;
+
+  h += `<details class="mt-3" open><summary class="fw-bold">ประวัติ</summary>${p.events.map(e => `<div class="ev">
+    <span class="text-muted">${dtTh(e.at)}</span> · <b>${esc(ACT[e.action] || e.action)}</b>${e.version ? ` ฉบับที่ ${e.version}` : ''} · ${esc(who(e.by_name))}
+    ${e.note ? `<div class="text-muted" style="white-space:pre-wrap">${esc(e.note)}</div>` : ''}</div>`).join('')}</details>`;
+
+  if (!me.director) {
+    const btns = [];
+    if (p.can_edit && p.status !== 'revise') btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="openForm(CUR)"><i class="bi bi-pencil me-1"></i>แก้ไข / ส่งฉบับใหม่</button>`);
+    if (p.can_edit) btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="cancelPost()">ยกเลิกข่าวนี้</button>`);
+    if (p.status === 'cancelled' && (me.admin || p.owner_id === me.uid)) btns.push(`<button class="btn btn-sm btn-outline-primary" onclick="postAct('reopen')">ส่งกลับไปรอตรวจ</button>`);
+    if (me.poster && p.status === 'posted') btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="editUrl()">แก้ลิงก์โพสต์</button>`);
+    if (me.admin || (p.owner_id === me.uid && ['review', 'revise', 'cancelled'].includes(p.status)))
+      btns.push(`<button class="btn btn-sm btn-outline-danger" onclick="delPost()"><i class="bi bi-trash me-1"></i>ลบ</button>`);
+    if (btns.length) h += `<div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">${btns.join('')}</div>`;
+  }
+  $('dBody').innerHTML = h;
+}
+
+// ── ข้อความส่ง LINE ตามสถานะ ──
+function lineText() {
+  const p = CUR, link = `${location.origin}/pr.html?id=${p.id}`;
+  if (p.status === 'review') return { label: 'ส่ง LINE บอกรองให้ตรวจ',
+    text: `📢 ข่าวประชาสัมพันธ์รอตรวจ${p.urgent ? ' (ด่วน)' : ''}\n"${p.title}"${p.version > 1 ? ` ฉบับแก้ที่ ${p.version}` : ''}\nส่งโดย ${who(p.owner_name)}${p.want_date ? `\nอยากลงวันที่ ${dTh(p.want_date)}` : ''}\nกดตรวจ: ${link}` };
+  if (p.status === 'approved') return { label: 'ส่ง LINE บอกผู้ลงเพจ',
+    text: `✅ รองอนุมัติแล้ว ลงเพจได้\n"${p.title}"\n${link}` };
+  if (p.status === 'revise') return { label: 'ส่ง LINE บอกเจ้าของข่าวให้แก้',
+    text: `🔴 รองขอแก้ข่าว "${p.title}"\n${p.review_note}\nแก้แล้วส่งใหม่: ${link}` };
+  return null;
+}
+function shareLine() { const t = lineText().text; copyText(t, true); window.open('https://line.me/R/share?text=' + encodeURIComponent(t), '_blank'); }
+
+async function copyText(t, quiet) {
+  try { await navigator.clipboard.writeText(t || ''); if (!quiet) showToast('คัดลอกแล้ว'); }
+  catch { prompt('คัดลอกข้อความนี้', t || ''); }
+}
+
+async function post(url, body) {
+  return api(url, { method: 'POST', body: JSON.stringify(body || {}) });
+}
+async function review(action) {
+  const note = $('rvNote').value.trim();
+  if (action === 'revise' && !note) { $('rvNote').focus(); return showToast('พิมพ์ว่าต้องแก้ตรงไหนก่อน', 'warning'); }
+  if (action === 'approve' && !confirm(`อนุมัติ "${CUR.title}" ฉบับที่ ${CUR.version} ให้ลงเพจได้?`)) return;
+  try { const r = await post(`/api/pr/posts/${CUR.id}/review`, { action, note, version: CUR.version }); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  await openDetail(CUR.id); loadList();
+}
+async function markPosted() {
+  const url = $('postUrl').value.trim();
+  if (url && !/^https:\/\//.test(url)) return showToast('ลิงก์ต้องขึ้นต้นด้วย https://', 'warning');
+  try { const r = await post(`/api/pr/posts/${CUR.id}/posted`, { url }); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  await openDetail(CUR.id); loadList();
+}
+async function editUrl() {
+  const url = prompt('ลิงก์โพสต์บนเพจ', CUR.post_url || '');
+  if (url === null) return;
+  try { const r = await post(`/api/pr/posts/${CUR.id}/posted`, { url: url.trim() }); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  await openDetail(CUR.id);
+}
+async function cancelPost() {
+  const note = prompt('ยกเลิกข่าวนี้ (ไม่ลงเพจ) — เหตุผล (ไม่ใส่ก็ได้)', '');
+  if (note === null) return;
+  try { const r = await post(`/api/pr/posts/${CUR.id}/cancel`, { note }); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  await openDetail(CUR.id); loadList();
+}
+async function postAct(a) {
+  try { const r = await post(`/api/pr/posts/${CUR.id}/${a}`); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  await openDetail(CUR.id); loadList();
+}
+async function delPost() {
+  if (!confirm(`ลบ "${CUR.title}" พร้อมภาพทุกฉบับและประวัติ? ลบแล้วกู้คืนไม่ได้`)) return;
+  try { const r = await api(`/api/pr/posts/${CUR.id}`, { method: 'DELETE' }); showToast(r.message); }
+  catch (e) { return showToast(e.message, 'danger'); }
+  modal('mDetail').hide(); loadList();
+}
+
+// ── ดาวน์โหลด / แชร์ภาพ ──
+async function fetchImgs() {
+  const cur = CUR.versions[String(CUR.version)] || [];
+  return Promise.all(cur.map(async (i, n) => {
+    const b = await (await fetch(imgUrl(i.id), { credentials: 'same-origin' })).blob();
+    const ext = b.type === 'image/png' ? 'png' : b.type === 'image/webp' ? 'webp' : 'jpg';
+    return new File([b], `${CUR.title.replace(/[\\/:*?"<>|\s]+/g, '-').slice(0, 50)}-${n + 1}.${ext}`, { type: b.type });
+  }));
+}
+async function downloadAll() {
+  try {
+    const files = await fetchImgs();
+    for (const f of files) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name;
+      document.body.appendChild(a); a.click(); a.remove();
+      await new Promise(r => setTimeout(r, 400));
+    }
+  } catch (e) { showToast('ดาวน์โหลดไม่สำเร็จ: ' + e.message, 'danger'); }
+}
+async function shareImgs() {
+  try {
+    const files = await fetchImgs();
+    if (!navigator.canShare({ files })) return showToast('อุปกรณ์นี้แชร์หลายภาพไม่ได้ — ใช้ปุ่มดาวน์โหลดแทน', 'warning');
+    await copyText(CUR.caption, true);
+    showToast('คัดลอกแคปชันแล้ว — ไปวางในโพสต์ได้เลย');
+    await navigator.share({ files });
+  } catch (e) { if (e.name !== 'AbortError') showToast(e.message, 'danger'); }
+}
+
+// ── ฟอร์มส่งตรวจ ──────────────────────────────────────
+function openForm(p) {
+  FORM = { files: [], pid: p ? p.id : null, oldImgs: p ? (p.versions[String(p.version)] || []) : [], status: p ? p.status : '' };
+  $('fTitle').textContent = p ? `ส่งฉบับแก้ — ${p.title}` : 'ส่งข่าวให้รองตรวจ';
+  $('fName').value = p ? p.title : ''; $('fCap').value = p ? p.caption : '';
+  $('fDate').value = p ? p.want_date : ''; $('fUrgent').checked = p ? !!p.urgent : false;
+  $('keepWrap').hidden = !p; $('fKeep').checked = !!p; $('fNoteWrap').hidden = !p; $('fNote').value = '';
+  $('fFiles').value = ''; $('fWork').textContent = '';
+  $('fSend').innerHTML = `<i class="bi bi-send me-1"></i>${p && p.status === 'approved' ? 'บันทึก (ต้องให้รองตรวจใหม่)' : 'ส่งให้รองตรวจ'}`;
+  renderPrev();
+  bootstrap.Modal.getInstance($('mDetail'))?.hide();
+  modal('mForm').show();
+}
+function renderPrev() {
+  const keep = FORM.pid && $('fKeep').checked;
+  $('fPrev').innerHTML = (keep ? FORM.oldImgs.map(i => `<div class="pi"><img src="${imgUrl(i.id)}"><small>ภาพเดิม</small></div>`).join('') : '')
+    + FORM.files.map((f, i) => `<div class="pi"><img src="${f.url}"><button class="btn btn-sm btn-danger" onclick="rmFile(${i})">×</button><small>${(f.blob.size / 1024 / 1024).toFixed(1)} MB</small></div>`).join('');
+}
+function rmFile(i) { URL.revokeObjectURL(FORM.files[i].url); FORM.files.splice(i, 1); renderPrev(); }
+
+// ย่อภาพ: ด้านยาวไม่เกิน 2048 px (ขนาดที่ Facebook ใช้) → JPEG คุณภาพ 0.9
+const MAXPX = 2048;
+async function canvasToJpeg(cv) { return new Promise(r => cv.toBlob(r, 'image/jpeg', 0.9)); }
+async function shrinkImage(file) {
+  const bmp = await createImageBitmap(file).catch(() => null);
+  if (!bmp) throw new Error(`เปิดภาพ ${file.name} ไม่ได้`);
+  const s = Math.min(1, MAXPX / Math.max(bmp.width, bmp.height));
+  if (s === 1 && file.type === 'image/jpeg' && file.size < 2.5e6) return file;    // เล็กพออยู่แล้ว ไม่แตะ
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s);
+  const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(bmp, 0, 0, cv.width, cv.height);
+  return canvasToJpeg(cv);
+}
+let pdfjsReady = null;
+function loadPdfJs() {
+  if (!pdfjsReady) pdfjsReady = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    s.onload = () => { pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; ok(); };
+    s.onerror = () => { pdfjsReady = null; no(new Error('โหลดตัวอ่าน PDF ไม่ได้ — ลองใหม่ หรือบันทึกเป็นภาพ JPG ก่อน')); };
+    document.head.appendChild(s);
+  });
+  return pdfjsReady;
+}
+async function pdfToJpegs(file) {
+  await loadPdfJs();
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const out = [];
+  for (let n = 1; n <= Math.min(pdf.numPages, 12); n++) {
+    $('fWork').textContent = `กำลังแปลง PDF หน้า ${n}/${pdf.numPages}…`;
+    const page = await pdf.getPage(n), v0 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: MAXPX / Math.max(v0.width, v0.height) });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    out.push(await canvasToJpeg(cv));
+  }
+  return out;
+}
+async function addFiles(input) {
+  const list = [...input.files]; input.value = '';
+  $('fSend').disabled = true;
+  try {
+    for (const f of list) {
+      $('fWork').textContent = `กำลังเตรียม ${f.name}…`;
+      const blobs = f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? await pdfToJpegs(f) : [await shrinkImage(f)];
+      blobs.forEach((b, i) => FORM.files.push({ blob: b, url: URL.createObjectURL(b),
+        name: f.name.replace(/\.\w+$/, '') + (blobs.length > 1 ? `-หน้า${i + 1}` : '') + (b.type === 'image/jpeg' ? '.jpg' : '') }));
+      renderPrev();
+    }
+    $('fWork').textContent = '';
+  } catch (e) { $('fWork').textContent = ''; showToast(e.message, 'danger'); }
+  $('fSend').disabled = false;
+}
+async function sendForm() {
+  const title = $('fName').value.trim();
+  if (!title) { $('fName').focus(); return showToast('ใส่ชื่อเรื่องก่อน', 'warning'); }
+  const keep = FORM.pid && $('fKeep').checked;
+  const total = FORM.files.length + (keep ? FORM.oldImgs.length : 0);
+  if (!total) return showToast('แนบภาพอย่างน้อย 1 ภาพ', 'warning');
+  if (total > 12) return showToast('ภาพได้ไม่เกิน 12 ภาพ', 'warning');
+  const fd = new FormData();
+  fd.append('title', title); fd.append('caption', $('fCap').value); fd.append('want_date', $('fDate').value);
+  fd.append('urgent', $('fUrgent').checked ? '1' : '0');
+  if (FORM.pid) { fd.append('keep_images', keep ? '1' : '0'); fd.append('note', $('fNote').value); }
+  FORM.files.forEach(f => fd.append('files', f.blob, f.name));
+  const btn = $('fSend'); btn.disabled = true; const old = btn.innerHTML;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>กำลังส่ง…';
+  try {
+    const res = await fetch(FORM.pid ? `/api/pr/posts/${FORM.pid}/version` : '/api/pr/posts', { method: 'POST', body: fd, credentials: 'same-origin' });
+    if (res.status === 401) { location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search); return; }
+    const r = await res.json().catch(() => ({ message: 'ส่งไม่สำเร็จ (' + res.status + ')' }));
+    if (!res.ok || r.success === false) throw new Error(r.message || 'ส่งไม่สำเร็จ');
+    showToast(r.message);
+    FORM.files.forEach(f => URL.revokeObjectURL(f.url));
+    modal('mForm').hide();
+    TAB = 'active'; await loadList();
+    await openDetail(FORM.pid || r.id);
+  } catch (e) { showToast(e.message, 'danger'); }
+  btn.disabled = false; btn.innerHTML = old;
+}
+
+// ── ตั้งค่า (แอดมิน) ───────────────────────────────────
+function openCfg() {
+  const rv = new Set(META.reviewers.map(r => r.username)), ps = new Set(META.posters.map(r => r.username));
+  const box = (set, name) => (META.users || []).map(u => `<div class="form-check">
+    <input class="form-check-input" type="checkbox" name="${name}" value="${esc(u.username.toLowerCase())}" id="${name}_${esc(u.username)}" ${set.has(u.username.toLowerCase()) ? 'checked' : ''}>
+    <label class="form-check-label" for="${name}_${esc(u.username)}">${esc(u.full_name)} <span class="text-muted small">(${esc(u.username)}${u.role === 'admin' ? ' · แอดมิน' : ''})</span></label></div>`).join('');
+  $('cfgRev').innerHTML = box(rv, 'rv'); $('cfgPost').innerHTML = box(ps, 'ps');
+  modal('mCfg').show();
+}
+async function saveCfg() {
+  const pick = n => [...document.querySelectorAll(`input[name="${n}"]:checked`)].map(x => x.value);
+  try {
+    const r = await api('/api/pr/config', { method: 'PUT', body: JSON.stringify({ reviewers: pick('rv'), posters: pick('ps') }) });
+    showToast(r.message); modal('mCfg').hide(); location.reload();
+  } catch (e) { showToast(e.message, 'danger'); }
+}
+async function copyDirLink() {
+  try {
+    const s = await apiFetch('/api/settings');
+    if (!s.director_view_key) return showToast('ยังไม่มีรหัสหน้า ผอ. — สร้างที่หน้าตั้งค่าระบบ', 'warning');
+    copyText(`ข่าวประชาสัมพันธ์โรงเรียน (สำหรับท่าน ผอ. ดูอย่างเดียว)\n${location.origin}/pr.html?key=${s.director_view_key}`);
+  } catch (e) { showToast(e.message, 'danger'); }
+}
+</script>
+</body>
+</html>

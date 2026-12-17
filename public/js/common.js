@@ -521,6 +521,7 @@ const NAV_GROUPS = [
     ['/supervision.html', 'bi-clipboard2-check', 'นิเทศการสอน'],
     ['/teaching-log.html', 'bi-journal-check', 'บันทึกหลังสอน'],
   ] },
+  { label: 'ประชาสัมพันธ์', icon: 'bi-megaphone', href: '/pr.html' },
   { label: 'รายงาน', icon: 'bi-bar-chart', items: [
     ['/report.html', 'bi-bar-chart', 'รายงานการมาเรียน'],
     ['/heatmap.html', 'bi-calendar3-week', 'ปฏิทินมาเรียน'],

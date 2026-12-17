@@ -62,6 +62,7 @@
 
   <!-- ===== สอนแทนวันนี้ (ระบบตารางสอน) — เติมโดยสคริปต์ท้ายหน้า ===== -->
   <div id="subsToday"></div>
+  <div id="prHome"></div>
 
   <!-- ===== TODAY OVERVIEW ===== -->
   <div class="dash-section">
@@ -316,7 +317,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
-<script src="/js/common.js?v=20261215a"></script>
+<script src="/js/common.js?v=20261217a"></script>
 <script src="/js/dashboard.js"></script>
 <script>
 /* สอนแทน: ครูเห็นคาบสอนแทนของตัวเอง (วันนี้ + วันเรียนถัดไป · รวมที่รออนุมัติ) + คาบที่ยังไม่มีใครรับ (ชวนกดรับ)
@@ -369,6 +370,26 @@ document.addEventListener('DOMContentLoaded', async () => {
       ${need ? `<a href="/timetable.html?tab=sub&date=${r.date}" class="btn btn-sm ${left ? 'btn-danger' : 'btn-outline-success'} text-nowrap">${pend ? 'อนุมัติ/จัดครูแทน' : left ? 'จัดครูแทน' : 'ดู/ส่ง LINE'}</a>` : ''}</div>`;
   }
   document.getElementById('subsToday').innerHTML = html;
+});
+</script>
+<script>
+/* ประชาสัมพันธ์: รอง ผอ. เห็นข่าวรอตรวจ · ผู้ลงเพจเห็นข่าวที่อนุมัติแล้ว · เจ้าของข่าวเห็นข่าวที่ถูกขอแก้ */
+document.addEventListener('DOMContentLoaded', async () => {
+  let r;
+  try { r = await apiFetch('/api/pr/home'); } catch (e) { return; }
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let h = '';
+  if (r.to_review) h += `<div class="alert alert-warning d-flex gap-2 align-items-center mb-3"><i class="bi bi-megaphone fs-4"></i>
+    <div class="flex-fill"><div class="fw-bold">มีข่าวประชาสัมพันธ์รอคุณตรวจ ${r.to_review} รายการ${r.urgent ? ` <span class="badge bg-danger">ด่วน ${r.urgent}</span>` : ''}</div>
+    <div class="small">อนุมัติแล้วจึงลงเพจได้</div></div>
+    <a href="/pr.html?tab=review" class="btn btn-sm btn-warning text-nowrap">ตรวจข่าว</a></div>`;
+  if (r.to_post) h += `<div class="alert alert-success d-flex gap-2 align-items-center mb-3"><i class="bi bi-facebook fs-4"></i>
+    <div class="flex-fill fw-bold">รองอนุมัติแล้ว รอลงเพจ ${r.to_post} รายการ</div>
+    <a href="/pr.html?tab=approved" class="btn btn-sm btn-success text-nowrap">ลงเพจ</a></div>`;
+  (r.my_revise || []).forEach(p => { h += `<div class="alert alert-danger d-flex gap-2 align-items-center mb-3"><i class="bi bi-pencil-square fs-4"></i>
+    <div class="flex-fill"><div class="fw-bold">รองขอแก้ข่าว "${esc(p.title)}"</div><div class="small" style="white-space:pre-wrap">${esc(p.review_note)}</div></div>
+    <a href="/pr.html?id=${p.id}" class="btn btn-sm btn-danger text-nowrap">แก้ข่าว</a></div>`; });
+  document.getElementById('prHome').innerHTML = h;
 });
 </script>
 </body>

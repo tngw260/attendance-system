@@ -5218,6 +5218,8 @@ import supervision                                   # นิเทศการ�
 supervision.init(app, get_db, login_required, current_user, get_settings, data_dir=DATA_DIR)
 import teachlog                                      # บันทึกหลังสอนตามตารางสอน — ครูกรอกรายครั้งที่สอน วิชาการรับทราบรายสัปดาห์
 teachlog.init(app, get_db, login_required, current_user, get_settings)
+import prnews                                       # ประชาสัมพันธ์ลงเพจ — ส่งตรวจ → รอง ผอ. อนุมัติ/ขอแก้ → ลงเพจ (ผอ. ดูอย่างเดียว)
+prnews.init(app, get_db, login_required, current_user, get_settings, data_dir=DATA_DIR)
 
 if __name__ == '__main__':
     import sys
