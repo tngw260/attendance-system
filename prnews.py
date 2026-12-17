@@ -4,6 +4,7 @@
 ขั้นตอน
   1. ส่งตรวจ   ใครก็ได้ที่ล็อกอิน (ครูฝ้ายทำจดหมายข่าว / ครูพรเทพข่าวกิจกรรม) อัปภาพ + ร่างแคปชัน + วันที่อยากลง + ด่วน
   2. ตรวจ      ผู้ตรวจ (ตั้งค่า pr_reviewers = ชื่อผู้ใช้ คั่นด้วยจุลภาค · เริ่มต้น pukkanya) กด อนุมัติ / ขอแก้ + ความเห็น
+               แก้ชื่อเรื่อง/แคปชันเองได้ในขั้นเดียว (เป็นฉบับใหม่ ใช้ภาพเดิม เก็บข้อความเดิมไว้ในประวัติ) · ภาพต้องขอแก้
   3. แก้       เจ้าของส่งฉบับใหม่ (ฉบับเดิมเก็บไว้เทียบ) → กลับไปรอตรวจ · แก้หลังอนุมัติแล้ว = ต้องตรวจใหม่
   4. ลงเพจ     ผู้ลงเพจ (แอดมิน + pr_posters) เห็นปุ่มเฉพาะชิ้นที่อนุมัติแล้ว → ดาวน์โหลด/แชร์ภาพ + คัดลอกแคปชัน → วางลิงก์โพสต์กลับ
 
@@ -57,7 +58,7 @@ CREATE TABLE IF NOT EXISTS pr_events (
     post_id  INTEGER NOT NULL,
     at       TEXT,
     by_name  TEXT DEFAULT '',
-    action   TEXT NOT NULL,          -- submit / revise_submit / approve / revise / posted / cancel / reopen
+    action   TEXT NOT NULL,          -- submit / revise_submit / reviewer_edit / approve / revise / posted / cancel / reopen
     version  INTEGER,
     note     TEXT DEFAULT ''
 );
@@ -365,6 +366,25 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 return bad(f'รายการนี้ไม่ได้รอตรวจ (สถานะ: {STATUS_TH.get(p["status"])})', 409)
             if ver != p['version']:                        # กันอนุมัติฉบับที่ไม่ได้เห็น (มีคนส่งฉบับใหม่ระหว่างเปิดดู)
                 return bad('มีฉบับใหม่ส่งเข้ามาระหว่างเปิดดู — โหลดหน้าใหม่แล้วตรวจอีกครั้ง', 409)
+            # รองแก้ข้อความเอง (ชื่อเรื่อง / แคปชัน) → บันทึกเป็นฉบับใหม่ ใช้ภาพชุดเดิม แล้วตัดสินฉบับใหม่นั้นต่อในขั้นเดียว
+            edits = []
+            new_title = clean(b['title'], 200) if 'title' in b else p['title']
+            new_cap = clean(b['caption'], 5000) if 'caption' in b else p['caption']
+            if not new_title:
+                return bad('ชื่อเรื่องว่างไม่ได้')
+            if new_title != p['title']:
+                edits.append(f'ชื่อเรื่องเดิม: {p["title"]}')
+            if new_cap != (p['caption'] or ''):
+                edits.append(f'แคปชันเดิม:\n{p["caption"] or "(ว่าง)"}')
+            if edits:
+                ver = p['version'] + 1
+                for r in con.execute('SELECT file, name, size, ord FROM pr_images WHERE post_id=? AND version=? ORDER BY ord, id',
+                                     (pid, p['version'])).fetchall():
+                    con.execute('INSERT INTO pr_images (post_id, version, ord, file, name, size) VALUES (?,?,?,?,?,?)',
+                                (pid, ver, r['ord'], r['file'], r['name'], r['size']))
+                con.execute('UPDATE pr_posts SET title=?, caption=?, version=?, updated_at=? WHERE id=?',
+                            (new_title, new_cap, ver, now(), pid))
+                event(con, pid, me, 'reviewer_edit', ver, '\n'.join(edits)[:3000])
             t = now()
             if action == 'approve':
                 con.execute("UPDATE pr_posts SET status='approved', approved_version=?, review_note=?, reviewed_by=?, "
@@ -373,7 +393,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 con.execute("UPDATE pr_posts SET status='revise', review_note=?, reviewed_by=?, reviewed_at=?, updated_at=? "
                             'WHERE id=?', (note, me['name'], t, t, pid))
             event(con, pid, me, action, ver, note)
-        return jsonify(success=True, message='อนุมัติแล้ว' if action == 'approve' else 'ส่งกลับให้แก้แล้ว')
+        msg = 'อนุมัติแล้ว' if action == 'approve' else 'ส่งกลับให้แก้แล้ว'
+        return jsonify(success=True, message=('แก้ข้อความแล้ว · ' + msg) if edits else msg)
 
     # ── ลงเพจแล้ว ───────────────────────────────────────
     @app.post('/api/pr/posts/<int:pid>/posted')

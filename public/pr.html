@@ -194,7 +194,7 @@ const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', '
 const dTh = s => { if (!s) return ''; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
 const dtTh = s => s ? `${dTh(s)} ${s.slice(11, 16)} น.` : '';
 const TABS = [['active', 'กำลังดำเนินการ'], ['review', 'รอรองตรวจ'], ['revise', 'ขอแก้'], ['approved', 'อนุมัติ รอลงเพจ'], ['posted', 'ลงเพจแล้ว'], ['', 'ทั้งหมด']];
-const ACT = { submit: 'ส่งตรวจ', revise_submit: 'ส่งฉบับแก้', approve: '✅ อนุมัติ', revise: '🔴 ขอแก้', posted: '📢 ลงเพจ', cancel: 'ยกเลิก', reopen: 'เปิดใหม่' };
+const ACT = { submit: 'ส่งตรวจ', revise_submit: 'ส่งฉบับแก้', reviewer_edit: '✏️ รองแก้ข้อความ', approve: '✅ อนุมัติ', revise: '🔴 ขอแก้', posted: '📢 ลงเพจ', cancel: 'ยกเลิก', reopen: 'เปิดใหม่' };
 
 let META = null, TAB = 'active', CUR = null, FORM = { files: [], pid: null, oldImgs: [] };
 
@@ -275,6 +275,10 @@ function renderDetail() {
   // ── กล่องงานตามบทบาท ──
   if (me.reviewer && p.status === 'review') {
     h += `<div class="act-box review"><div class="fw-bold mb-2"><i class="bi bi-clipboard-check me-1"></i>ตรวจฉบับที่ ${p.version}</div>
+      <details class="mb-2" id="rvEditBox"><summary class="small fw-bold text-primary"><i class="bi bi-pencil-square me-1"></i>แก้ข้อความเอง (ชื่อเรื่อง / แคปชัน) — ภาพต้องกด "ขอแก้"</summary>
+        <input class="form-control mt-2 mb-2" id="rvTitle" maxlength="200">
+        <textarea class="form-control" id="rvCap" rows="6" maxlength="5000"></textarea>
+        <div class="small text-muted mt-1">แก้แล้วกด อนุมัติ ได้เลย — ระบบเก็บข้อความเดิมไว้ในประวัติให้เจ้าของข่าวเห็น</div></details>
       <textarea class="form-control mb-2" id="rvNote" rows="3" placeholder="ความเห็น / ต้องแก้ตรงไหน (ขอแก้ต้องพิมพ์)"></textarea>
       <div class="d-flex flex-wrap gap-2">
         <button class="btn btn-success flex-fill" onclick="review('approve')"><i class="bi bi-check-circle me-1"></i>อนุมัติ ลงเพจได้</button>
@@ -330,6 +334,7 @@ function renderDetail() {
     if (btns.length) h += `<div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">${btns.join('')}</div>`;
   }
   $('dBody').innerHTML = h;
+  if ($('rvTitle')) { $('rvTitle').value = p.title; $('rvCap').value = p.caption || ''; }
 }
 
 // ── ข้อความส่ง LINE ตามสถานะ ──
@@ -356,8 +361,16 @@ async function post(url, body) {
 async function review(action) {
   const note = $('rvNote').value.trim();
   if (action === 'revise' && !note) { $('rvNote').focus(); return showToast('พิมพ์ว่าต้องแก้ตรงไหนก่อน', 'warning'); }
-  if (action === 'approve' && !confirm(`อนุมัติ "${CUR.title}" ฉบับที่ ${CUR.version} ให้ลงเพจได้?`)) return;
-  try { const r = await post(`/api/pr/posts/${CUR.id}/review`, { action, note, version: CUR.version }); showToast(r.message); }
+  const edited = $('rvTitle').value.trim() !== CUR.title || $('rvCap').value.trim() !== (CUR.caption || '').trim();
+  if (action === 'approve' && !confirm(edited ? `บันทึกข้อความที่แก้ แล้วอนุมัติ "${$('rvTitle').value.trim()}" ให้ลงเพจได้?`
+                                              : `อนุมัติ "${CUR.title}" ฉบับที่ ${CUR.version} ให้ลงเพจได้?`)) return;
+  const body = { action, note, version: CUR.version };
+  const title = $('rvTitle').value.trim(), cap = $('rvCap').value;
+  if (title !== CUR.title || cap.trim() !== (CUR.caption || '').trim()) {
+    if (!title) return showToast('ชื่อเรื่องว่างไม่ได้', 'warning');
+    body.title = title; body.caption = cap;
+  }
+  try { const r = await post(`/api/pr/posts/${CUR.id}/review`, body); showToast(r.message); }
   catch (e) { return showToast(e.message, 'danger'); }
   await openDetail(CUR.id); loadList();
 }
