@@ -383,6 +383,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     <div class="flex-fill"><div class="fw-bold">มีข่าวประชาสัมพันธ์รอคุณตรวจ ${r.to_review} รายการ${r.urgent ? ` <span class="badge bg-danger">ด่วน ${r.urgent}</span>` : ''}</div>
     <div class="small">อนุมัติแล้วจึงลงเพจได้</div></div>
     <a href="/pr.html?tab=review" class="btn btn-sm btn-warning text-nowrap">ตรวจข่าว</a></div>`;
+  if (r.to_compose) h += `<div class="alert alert-info d-flex gap-2 align-items-center mb-3"><i class="bi bi-camera fs-4"></i>
+    <div class="flex-fill fw-bold">มีรูปจากครูรอทำข่าว ${r.to_compose} เรื่อง</div>
+    <a href="/pr.html?tab=raw" class="btn btn-sm btn-info text-nowrap">ทำข่าว</a></div>`;
   if (r.to_post) h += `<div class="alert alert-success d-flex gap-2 align-items-center mb-3"><i class="bi bi-facebook fs-4"></i>
     <div class="flex-fill fw-bold">รองอนุมัติแล้ว รอลงเพจ ${r.to_post} รายการ</div>
     <a href="/pr.html?tab=approved" class="btn btn-sm btn-success text-nowrap">ลงเพจ</a></div>`;

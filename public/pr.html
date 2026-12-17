@@ -26,6 +26,10 @@
     .badge.review { background: #fff1c2; color: #7a5600; } .badge.revise { background: #fde2e1; color: #b42318; }
     .badge.approved { background: #d9f2e1; color: #17653a; } .badge.posted { background: #dbe8ff; color: #0b4fb3; }
     .badge.cancelled { background: #e9ecef; color: #555; }
+    .badge.raw { background: #efe3ff; color: #5b2a9e; } .pr-card.raw { border-left-color: #8e5bd6; }
+    .prev-row .pi.off img { opacity: .25; } .prev-row .pi.on { outline: 3px solid #198754; outline-offset: -3px; }
+    .info { border: 1px dashed #8e5bd6; border-radius: 12px; padding: .6rem .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .act-box.raw { border-color: #8e5bd6; background: #faf6ff; }
     .gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: .5rem; }
     .gal a { display: block; border-radius: 10px; overflow: hidden; border: 1px solid var(--border, #dfe9e2); background: #f4f6f5; }
     .gal img { width: 100%; height: 170px; object-fit: contain; display: block; }
@@ -43,7 +47,7 @@
     .act-box.review { border-color: #f0ad00; background: #fffaf0; } .act-box.post { border-color: #198754; background: #f3fbf6; }
     .act-box.revise { border-color: #dc3545; background: #fff6f5; }
     body.dir-mode nav.navbar { display: none; }
-    [data-bs-theme="dark"] .act-box.review, [data-bs-theme="dark"] .act-box.post, [data-bs-theme="dark"] .act-box.revise { background: transparent; }
+    [data-bs-theme="dark"] .act-box.raw, [data-bs-theme="dark"] .act-box.review, [data-bs-theme="dark"] .act-box.post, [data-bs-theme="dark"] .act-box.revise { background: transparent; }
   </style>
 </head>
 <body>
@@ -70,7 +74,8 @@
   <div id="alertBox"></div>
 
   <div class="flow mb-3">
-    <span>① <b>ส่งตรวจ</b></span><i class="bi bi-arrow-right"></i>
+    <span>⓪ <b>ส่งรูป</b> (ครูที่ไปงาน)</span><i class="bi bi-arrow-right"></i>
+    <span>① <b>ทำข่าว ส่งตรวจ</b></span><i class="bi bi-arrow-right"></i>
     <span>② <b>รอง ผอ. ตรวจ</b> (อนุมัติ / ขอแก้)</span><i class="bi bi-arrow-right"></i>
     <span>③ <b>ลงเพจ</b></span>
     <span class="ms-auto" id="roleLine"></span>
@@ -80,6 +85,7 @@
     <div class="st-tabs" id="stTabs"></div>
     <div class="ms-auto d-flex gap-2">
       <button class="btn btn-outline-secondary" id="btnCfg" onclick="openCfg()" hidden><i class="bi bi-gear me-1"></i>ตั้งค่า</button>
+      <button class="btn btn-outline-primary" id="btnRaw" onclick="openForm(null, 'raw')" hidden><i class="bi bi-camera me-1"></i>ส่งรูปให้ผู้รับผิดชอบ</button>
       <button class="btn btn-primary" id="btnNew" onclick="openForm()" hidden><i class="bi bi-plus-lg me-1"></i>ส่งข่าวให้รองตรวจ</button>
     </div>
   </div>
@@ -110,26 +116,35 @@
       </div>
       <div class="modal-body">
         <div class="mb-3">
-          <label class="form-label fw-bold">ชื่อเรื่อง <span class="text-danger">*</span></label>
+          <label class="form-label fw-bold"><span id="fNameLbl">ชื่อเรื่อง</span> <span class="text-danger">*</span></label>
           <input class="form-control" id="fName" maxlength="200" placeholder="เช่น จดหมายข่าวฉบับที่ 5 เดือนธันวาคม 2569">
         </div>
         <div class="mb-3">
-          <label class="form-label fw-bold">ภาพที่จะลงเพจ <span class="text-danger">*</span></label>
-          <div class="small text-muted mb-1">เลือกได้หลายภาพ (JPG / PNG) หรือไฟล์ PDF จาก Canva — PDF จะแปลงเป็นภาพหน้าละ 1 ภาพให้เอง · ไม่เกิน 12 ภาพ</div>
-          <div class="form-check mb-2" id="keepWrap" hidden>
-            <input class="form-check-input" type="checkbox" id="fKeep" onchange="renderPrev()">
-            <label class="form-check-label" for="fKeep">ใช้ภาพฉบับเดิม (แก้แค่ข้อความ) — ภาพที่เลือกเพิ่มจะต่อท้าย</label>
-          </div>
+          <label class="form-label fw-bold"><span id="fImgLbl">ภาพที่จะลงเพจ</span> <span class="text-danger">*</span></label>
+          <div class="small text-muted mb-1" id="fImgHint">เลือกได้หลายภาพ (JPG / PNG) หรือไฟล์ PDF จาก Canva — PDF จะแปลงเป็นภาพหน้าละ 1 ภาพให้เอง · ไม่เกิน 30 ภาพ</div>
+          <div class="small text-success mb-2" id="keepHint" hidden><i class="bi bi-hand-index me-1"></i>แตะรูปเดิมเพื่อเลือก/ไม่เลือก (กรอบเขียว = ใช้ลงเพจ) · เพิ่มรูปใหม่ได้ด้านล่าง</div>
+          <div class="prev-row mb-2" id="fOld"></div>
           <input class="form-control" type="file" id="fFiles" multiple accept="image/*,application/pdf" onchange="addFiles(this)">
           <div class="small text-muted mt-1" id="fWork"></div>
           <div class="prev-row mt-2" id="fPrev"></div>
         </div>
-        <div class="mb-3">
+        <div id="rawWrap" hidden>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-6"><label class="form-label fw-bold">ผู้ส่ง</label><select class="form-select" id="fSender"></select></div>
+            <div class="col-sm-6"><label class="form-label fw-bold">วันที่จัดงาน</label><input class="form-control" type="date" id="fEvDate"></div>
+          </div>
+          <div class="mb-3"><label class="form-label fw-bold">สถานที่</label>
+            <input class="form-control" id="fPlace" maxlength="200" placeholder="เช่น หอประชุม สพม.พังงา ภูเก็ต ระนอง"></div>
+          <div class="mb-3"><label class="form-label fw-bold">รายละเอียดสั้น ๆ</label>
+            <textarea class="form-control" id="fDetail" rows="4" maxlength="3000" placeholder="ใคร ไปทำอะไร ได้ผลอะไร เช่น ครู... เข้าร่วมประชุม... / นักเรียนได้รางวัล..."></textarea>
+            <div class="small text-muted mt-1">ผู้รับผิดชอบจะนำไปเขียนแคปชัน แล้วส่งให้รองตรวจก่อนลงเพจ</div></div>
+        </div>
+        <div class="mb-3" id="capWrap">
           <label class="form-label fw-bold">แคปชัน (ข้อความโพสต์)</label>
           <textarea class="form-control" id="fCap" rows="6" maxlength="5000" placeholder="ข้อความที่จะลงพร้อมภาพ ใส่ #แฮชแท็ก ได้"></textarea>
         </div>
         <div class="row g-2 mb-2">
-          <div class="col-sm-6">
+          <div class="col-sm-6" id="wantWrap">
             <label class="form-label fw-bold">อยากให้ลงวันที่</label>
             <input class="form-control" type="date" id="fDate">
           </div>
@@ -193,8 +208,8 @@ const who = n => {
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const dTh = s => { if (!s) return ''; const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
 const dtTh = s => s ? `${dTh(s)} ${s.slice(11, 16)} น.` : '';
-const TABS = [['active', 'กำลังดำเนินการ'], ['review', 'รอรองตรวจ'], ['revise', 'ขอแก้'], ['approved', 'อนุมัติ รอลงเพจ'], ['posted', 'ลงเพจแล้ว'], ['', 'ทั้งหมด']];
-const ACT = { submit: 'ส่งตรวจ', revise_submit: 'ส่งฉบับแก้', reviewer_edit: '✏️ รองแก้ข้อความ', approve: '✅ อนุมัติ', revise: '🔴 ขอแก้', posted: '📢 ลงเพจ', cancel: 'ยกเลิก', reopen: 'เปิดใหม่' };
+const TABS = [['active', 'กำลังดำเนินการ'], ['raw', 'รูปรอทำข่าว'], ['review', 'รอรองตรวจ'], ['revise', 'ขอแก้'], ['approved', 'อนุมัติ รอลงเพจ'], ['posted', 'ลงเพจแล้ว'], ['', 'ทั้งหมด']];
+const ACT = { raw_submit: '📷 ส่งรูป', compose: '📝 ทำข่าว ส่งตรวจ', submit: 'ส่งตรวจ', revise_submit: 'ส่งฉบับแก้', reviewer_edit: '✏️ รองแก้ข้อความ', approve: '✅ อนุมัติ', revise: '🔴 ขอแก้', posted: '📢 ลงเพจ', cancel: 'ยกเลิก', reopen: 'เปิดใหม่' };
 
 let META = null, TAB = 'active', CUR = null, FORM = { files: [], pid: null, oldImgs: [] };
 
@@ -204,7 +219,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   catch (e) { if (e.message !== 'unauthorized') fail(e.message); return; }
   const me = META.me;
   if (me.director) { $('subtitle').innerHTML = `สำหรับท่านผู้อำนวยการ — ดูอย่างเดียว · <a class="link-light" href="/director.html?key=${encodeURIComponent(DKEY)}">กลับหน้าภาพรวม</a>`; TAB = 'posted'; }
-  $('btnNew').hidden = me.director;
+  $('btnNew').hidden = $('btnRaw').hidden = me.director;
   $('btnCfg').hidden = !me.admin;
   const roles = [me.reviewer && '<span class="badge text-bg-warning">ผู้ตรวจ</span>', me.poster && '<span class="badge text-bg-success">ผู้ลงเพจ</span>',
                  me.director && '<span class="badge text-bg-info">ผอ. ดูอย่างเดียว</span>'].filter(Boolean);
@@ -222,7 +237,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 function fail(msg) { $('alertBox').innerHTML = `<div class="alert alert-warning">${esc(msg)}</div>`; }
 
 function renderTabs(counts = {}) {
-  const n = k => k === 'active' ? (counts.review || 0) + (counts.revise || 0) + (counts.approved || 0)
+  const n = k => k === 'active' ? (counts.raw || 0) + (counts.review || 0) + (counts.revise || 0) + (counts.approved || 0)
                : k === '' ? Object.values(counts).reduce((a, b) => a + b, 0) : (counts[k] || 0);
   $('stTabs').innerHTML = TABS.map(([k, l]) => `<button class="btn btn-sm ${TAB === k ? 'btn-primary' : 'btn-outline-primary'}" onclick="setTab('${k}')">
     ${l}${n(k) ? ` <span class="badge ${TAB === k ? 'text-bg-light' : 'text-bg-primary'}">${n(k)}</span>` : ''}</button>`).join('');
@@ -243,7 +258,7 @@ async function loadList() {
       <div class="t">${p.urgent ? '🔥 ' : ''}${esc(p.title)}</div>
       <div class="s"><span class="badge ${p.status}">${esc(p.status_th)}</span>
         ${p.version > 1 ? `<span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>` : ''}
-        ${p.images.length} ภาพ · ${esc(who(p.owner_name))}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</div>
+        ${p.images.length} ภาพ · ${esc(who(p.owner_name))}${p.event_date ? ` · งานวันที่ ${dTh(p.event_date)}` : ''}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</div>
       ${p.status === 'revise' && p.review_note ? `<div class="s text-danger">รอง: ${esc(p.review_note.slice(0, 120))}</div>` : ''}
       ${p.status === 'posted' ? `<div class="s">ลงเพจ ${dtTh(p.posted_at)}</div>` : `<div class="s">อัปเดต ${dtTh(p.updated_at)}</div>`}
     </div></button>`).join('');
@@ -262,7 +277,9 @@ function renderDetail() {
   $('dTitle').innerHTML = `${p.urgent ? '🔥 ' : ''}${esc(p.title)}`;
   let h = `<div class="mb-2"><span class="badge ${p.status} fs-6">${esc(p.status_th)}</span>
     <span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>
-    <span class="small text-muted ms-1">ส่งโดย ${esc(who(p.owner_name))}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</span></div>`;
+    <span class="small text-muted ms-1">ส่งโดย ${esc(who(p.owner_name))}${p.editor_name ? ` · ทำข่าวโดย ${esc(who(p.editor_name))}` : ''}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</span></div>`;
+  if (p.event_date || p.place || p.detail)
+    h += `<div class="info mb-3"><b>📷 ข้อมูลจากผู้ส่ง</b>${p.event_date ? `\nวันที่จัดงาน: ${dTh(p.event_date)}` : ''}${p.place ? `\nสถานที่: ${esc(p.place)}` : ''}${p.detail ? `\n${esc(p.detail)}` : ''}</div>`;
 
   if (p.status === 'revise' && p.review_note)
     h += `<div class="note alert-danger alert mb-3"><b>รองขอแก้ (${esc(who(p.reviewed_by))} ${dtTh(p.reviewed_at)}):</b>\n${esc(p.review_note)}</div>`;
@@ -296,13 +313,21 @@ function renderDetail() {
       <div class="input-group"><input class="form-control" id="postUrl" placeholder="https://www.facebook.com/...">
         <button class="btn btn-success" onclick="markPosted()"><i class="bi bi-check2-all me-1"></i>ลงเพจแล้ว</button></div></div>`;
   }
+  if (me.poster && p.status === 'raw') {
+    h += `<div class="act-box raw"><div class="fw-bold mb-2"><i class="bi bi-pencil-square me-1"></i>ทำข่าวจากรูปที่${esc(who(p.owner_name))}ส่งมา</div>
+      <div class="small text-muted mb-2">เลือกรูปที่จะใช้ เขียนแคปชัน แล้วส่งให้รองตรวจ · จะทำภาพใน Canva ก่อนก็ได้ (ดาวน์โหลดรูปไปทำ แล้วอัปภาพที่ทำเสร็จ)</div>
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-primary" onclick="openForm(CUR)"><i class="bi bi-pencil me-1"></i>ทำข่าว ส่งให้รองตรวจ</button>
+        <button class="btn btn-outline-primary" onclick="downloadAll()"><i class="bi bi-download me-1"></i>ดาวน์โหลดรูป ${cur.length} รูป</button>
+      </div></div>`;
+  }
   if (p.can_edit && p.status === 'revise') {
     h += `<div class="act-box revise"><div class="fw-bold mb-2">แก้ตามที่รองแจ้ง แล้วส่งใหม่</div>
       <button class="btn btn-danger" onclick="openForm(CUR)"><i class="bi bi-arrow-repeat me-1"></i>ส่งฉบับแก้</button></div>`;
   }
 
-  h += `<div class="fw-bold mt-3 mb-2">ภาพ (${cur.length})</div>${gallery(cur, cur.length === 1)}`;
-  h += `<div class="fw-bold mt-3 mb-2 d-flex align-items-center">แคปชัน
+  h += `<div class="fw-bold mt-3 mb-2">${p.status === 'raw' ? 'รูปที่ส่งมา' : 'ภาพ'} (${cur.length})</div>${gallery(cur, cur.length === 1)}`;
+  if (p.status !== 'raw') h += `<div class="fw-bold mt-3 mb-2 d-flex align-items-center">แคปชัน
           ${p.caption ? '<button class="btn btn-sm btn-link ms-auto" onclick="copyText(CUR.caption)">คัดลอก</button>' : ''}</div>
         <div class="cap">${p.caption ? esc(p.caption) : '<span class="text-muted">— ไม่มี —</span>'}</div>`;
 
@@ -315,7 +340,8 @@ function renderDetail() {
 
   // ส่ง LINE
   const line = lineText();
-  const self = (p.status === 'review' && me.reviewer) || (p.status === 'approved' && me.poster) || (p.status === 'revise' && p.owner_id === me.uid);
+  const self = (p.status === 'review' && me.reviewer) || (['approved', 'raw'].includes(p.status) && me.poster)
+            || (p.status === 'revise' && (p.editor_id || p.owner_id) === me.uid);
   if (line && !me.director && !self)
     h += `<div class="mt-3 d-flex flex-wrap gap-2"><button class="btn btn-success btn-sm" onclick="shareLine()"><i class="bi bi-line me-1"></i>${esc(line.label)}</button></div>`;
 
@@ -325,11 +351,11 @@ function renderDetail() {
 
   if (!me.director) {
     const btns = [];
-    if (p.can_edit && p.status !== 'revise') btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="openForm(CUR)"><i class="bi bi-pencil me-1"></i>แก้ไข / ส่งฉบับใหม่</button>`);
+    if (p.can_edit && !['revise', 'raw'].includes(p.status)) btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="openForm(CUR)"><i class="bi bi-pencil me-1"></i>แก้ไข / ส่งฉบับใหม่</button>`);
     if (p.can_edit) btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="cancelPost()">ยกเลิกข่าวนี้</button>`);
-    if (p.status === 'cancelled' && (me.admin || p.owner_id === me.uid)) btns.push(`<button class="btn btn-sm btn-outline-primary" onclick="postAct('reopen')">ส่งกลับไปรอตรวจ</button>`);
+    if (p.status === 'cancelled' && (me.admin || p.owner_id === me.uid)) btns.push(`<button class="btn btn-sm btn-outline-primary" onclick="postAct('reopen')">เปิดใหม่</button>`);
     if (me.poster && p.status === 'posted') btns.push(`<button class="btn btn-sm btn-outline-secondary" onclick="editUrl()">แก้ลิงก์โพสต์</button>`);
-    if (me.admin || (p.owner_id === me.uid && ['review', 'revise', 'cancelled'].includes(p.status)))
+    if (me.admin || (p.owner_id === me.uid && ['raw', 'review', 'revise', 'cancelled'].includes(p.status)))
       btns.push(`<button class="btn btn-sm btn-outline-danger" onclick="delPost()"><i class="bi bi-trash me-1"></i>ลบ</button>`);
     if (btns.length) h += `<div class="d-flex flex-wrap gap-2 mt-3 pt-3 border-top">${btns.join('')}</div>`;
   }
@@ -340,11 +366,14 @@ function renderDetail() {
 // ── ข้อความส่ง LINE ตามสถานะ ──
 function lineText() {
   const p = CUR, link = `${location.origin}/pr.html?id=${p.id}`;
+  const n = (p.versions[String(p.version)] || []).length;
+  if (p.status === 'raw') return { label: 'ส่ง LINE บอกผู้รับผิดชอบ',
+    text: `📷 ส่งรูปงาน "${p.title}" (${n} รูป) ให้ทำข่าวลงเพจ${p.urgent ? ' (ด่วน)' : ''}\nส่งโดย ${who(p.owner_name)}${p.event_date ? `\nวันที่จัดงาน ${dTh(p.event_date)}` : ''}\nเปิดดู: ${link}` };
   if (p.status === 'review') return { label: 'ส่ง LINE บอกรองให้ตรวจ',
     text: `📢 ข่าวประชาสัมพันธ์รอตรวจ${p.urgent ? ' (ด่วน)' : ''}\n"${p.title}"${p.version > 1 ? ` ฉบับแก้ที่ ${p.version}` : ''}\nส่งโดย ${who(p.owner_name)}${p.want_date ? `\nอยากลงวันที่ ${dTh(p.want_date)}` : ''}\nกดตรวจ: ${link}` };
   if (p.status === 'approved') return { label: 'ส่ง LINE บอกผู้ลงเพจ',
     text: `✅ รองอนุมัติแล้ว ลงเพจได้\n"${p.title}"\n${link}` };
-  if (p.status === 'revise') return { label: 'ส่ง LINE บอกเจ้าของข่าวให้แก้',
+  if (p.status === 'revise') return { label: p.editor_name ? 'ส่ง LINE บอกผู้ทำข่าวให้แก้' : 'ส่ง LINE บอกเจ้าของข่าวให้แก้',
     text: `🔴 รองขอแก้ข่าว "${p.title}"\n${p.review_note}\nแก้แล้วส่งใหม่: ${link}` };
   return null;
 }
@@ -437,23 +466,46 @@ async function shareImgs() {
 }
 
 // ── ฟอร์มส่งตรวจ ──────────────────────────────────────
-function openForm(p) {
-  FORM = { files: [], pid: p ? p.id : null, oldImgs: p ? (p.versions[String(p.version)] || []) : [], status: p ? p.status : '' };
-  $('fTitle').textContent = p ? `ส่งฉบับแก้ — ${p.title}` : 'ส่งข่าวให้รองตรวจ';
-  $('fName').value = p ? p.title : ''; $('fCap').value = p ? p.caption : '';
+function openForm(p, mode) {
+  mode = p ? (p.status === 'raw' ? 'compose' : 'edit') : (mode || 'new');
+  const old = p ? (p.versions[String(p.version)] || []) : [];
+  FORM = { files: [], pid: p ? p.id : null, mode, oldImgs: old, keep: new Set(old.map(i => i.id)), status: p ? p.status : '' };
+  const raw = mode === 'raw';
+  $('fTitle').textContent = { new: 'ส่งข่าวให้รองตรวจ', raw: '📷 ส่งรูปให้ผู้รับผิดชอบทำข่าว',
+    compose: `ทำข่าว — ${p ? p.title : ''}`, edit: `ส่งฉบับแก้ — ${p ? p.title : ''}` }[mode];
+  $('fNameLbl').textContent = raw ? 'ชื่องาน / กิจกรรม' : 'ชื่อเรื่อง';
+  $('fName').placeholder = raw ? 'เช่น ประชุมเชิงปฏิบัติการ PLC ที่ สพม.' : 'เช่น จดหมายข่าวฉบับที่ 5 เดือนธันวาคม 2569';
+  $('fImgLbl').textContent = raw ? 'รูปจากงาน' : 'ภาพที่จะลงเพจ';
+  $('fImgHint').textContent = raw ? 'เลือกจากอัลบั้มในมือถือได้หลายรูปพร้อมกัน (ไม่เกิน 30 รูป) — ระบบย่อขนาดให้เอง'
+    : 'เลือกได้หลายภาพ (JPG / PNG) หรือไฟล์ PDF จาก Canva — PDF จะแปลงเป็นภาพหน้าละ 1 ภาพให้เอง · ไม่เกิน 30 ภาพ';
+  $('rawWrap').hidden = !raw; $('capWrap').hidden = raw; $('wantWrap').hidden = raw;
+  $('keepHint').hidden = !old.length; $('fNoteWrap').hidden = mode !== 'edit'; $('fNote').value = '';
+  $('fName').value = p ? p.title : '';
+  let cap = p ? p.caption : '';
+  if (mode === 'compose' && !cap)                       // ร่างแคปชันจากข้อมูลที่ครูส่งมา ให้ผู้รับผิดชอบเกลาต่อ
+    cap = [p.detail, p.place && `📍 ${p.place}`, p.event_date && `🗓️ ${formatThaiDateFull ? formatThaiDateFull(p.event_date) : dTh(p.event_date)}`,
+           '#ตะกั่วทุ่งงานทวีวิทยาคม'].filter(Boolean).join('\n');
+  $('fCap').value = cap;
   $('fDate').value = p ? p.want_date : ''; $('fUrgent').checked = p ? !!p.urgent : false;
-  $('keepWrap').hidden = !p; $('fKeep').checked = !!p; $('fNoteWrap').hidden = !p; $('fNote').value = '';
+  if (raw) {
+    const ts = META.teachers || [];
+    $('fSender').innerHTML = [...new Set([META.my_teacher, ...ts].filter(Boolean))].map(t => `<option>${esc(t)}</option>`).join('')
+      || `<option>${esc(META.me.name)}</option>`;
+    if (!META.my_teacher && ts.length) $('fSender').insertAdjacentHTML('afterbegin', '<option value="" selected>— เลือกชื่อผู้ส่ง —</option>');
+    $('fEvDate').value = todayISO(); $('fPlace').value = ''; $('fDetail').value = '';
+  }
   $('fFiles').value = ''; $('fWork').textContent = '';
-  $('fSend').innerHTML = `<i class="bi bi-send me-1"></i>${p && p.status === 'approved' ? 'บันทึก (ต้องให้รองตรวจใหม่)' : 'ส่งให้รองตรวจ'}`;
+  $('fSend').innerHTML = `<i class="bi bi-send me-1"></i>${raw ? 'ส่งรูปให้ผู้รับผิดชอบ' : p && p.status === 'approved' ? 'บันทึก (ต้องให้รองตรวจใหม่)' : 'ส่งให้รองตรวจ'}`;
   renderPrev();
   bootstrap.Modal.getInstance($('mDetail'))?.hide();
   modal('mForm').show();
 }
 function renderPrev() {
-  const keep = FORM.pid && $('fKeep').checked;
-  $('fPrev').innerHTML = (keep ? FORM.oldImgs.map(i => `<div class="pi"><img src="${imgUrl(i.id)}"><small>ภาพเดิม</small></div>`).join('') : '')
-    + FORM.files.map((f, i) => `<div class="pi"><img src="${f.url}"><button class="btn btn-sm btn-danger" onclick="rmFile(${i})">×</button><small>${(f.blob.size / 1024 / 1024).toFixed(1)} MB</small></div>`).join('');
+  $('fOld').innerHTML = FORM.oldImgs.map(i => { const on = FORM.keep.has(i.id);
+    return `<div class="pi ${on ? 'on' : 'off'}" role="button" onclick="toggleOld(${i.id})"><img src="${imgUrl(i.id)}"><small>${on ? '✓ ใช้' : 'ไม่ใช้'}</small></div>`; }).join('');
+  $('fPrev').innerHTML = FORM.files.map((f, i) => `<div class="pi"><img src="${f.url}"><button class="btn btn-sm btn-danger" onclick="rmFile(${i})">×</button><small>${(f.blob.size / 1024 / 1024).toFixed(1)} MB</small></div>`).join('');
 }
+function toggleOld(id) { FORM.keep.has(id) ? FORM.keep.delete(id) : FORM.keep.add(id); renderPrev(); }
 function rmFile(i) { URL.revokeObjectURL(FORM.files[i].url); FORM.files.splice(i, 1); renderPrev(); }
 
 // ย่อภาพ: ด้านยาวไม่เกิน 2048 px (ขนาดที่ Facebook ใช้) → JPEG คุณภาพ 0.9
@@ -485,7 +537,7 @@ async function pdfToJpegs(file) {
   await loadPdfJs();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const out = [];
-  for (let n = 1; n <= Math.min(pdf.numPages, 12); n++) {
+  for (let n = 1; n <= Math.min(pdf.numPages, 30); n++) {
     $('fWork').textContent = `กำลังแปลง PDF หน้า ${n}/${pdf.numPages}…`;
     const page = await pdf.getPage(n), v0 = page.getViewport({ scale: 1 });
     const vp = page.getViewport({ scale: MAXPX / Math.max(v0.width, v0.height) });
@@ -512,21 +564,25 @@ async function addFiles(input) {
   $('fSend').disabled = false;
 }
 async function sendForm() {
-  const title = $('fName').value.trim();
-  if (!title) { $('fName').focus(); return showToast('ใส่ชื่อเรื่องก่อน', 'warning'); }
-  const keep = FORM.pid && $('fKeep').checked;
-  const total = FORM.files.length + (keep ? FORM.oldImgs.length : 0);
+  const title = $('fName').value.trim(), raw = FORM.mode === 'raw';
+  if (!title) { $('fName').focus(); return showToast(raw ? 'ใส่ชื่องานก่อน' : 'ใส่ชื่อเรื่องก่อน', 'warning'); }
+  if (raw && !$('fSender').value) { $('fSender').focus(); return showToast('เลือกชื่อผู้ส่งก่อน', 'warning'); }
+  const keepIds = FORM.oldImgs.filter(i => FORM.keep.has(i.id)).map(i => i.id);
+  const total = FORM.files.length + keepIds.length;
   if (!total) return showToast('แนบภาพอย่างน้อย 1 ภาพ', 'warning');
-  if (total > 12) return showToast('ภาพได้ไม่เกิน 12 ภาพ', 'warning');
+  if (total > 30) return showToast('ภาพได้ไม่เกิน 30 ภาพ', 'warning');
   const fd = new FormData();
-  fd.append('title', title); fd.append('caption', $('fCap').value); fd.append('want_date', $('fDate').value);
-  fd.append('urgent', $('fUrgent').checked ? '1' : '0');
-  if (FORM.pid) { fd.append('keep_images', keep ? '1' : '0'); fd.append('note', $('fNote').value); }
+  fd.append('title', title); fd.append('urgent', $('fUrgent').checked ? '1' : '0');
+  if (raw) {
+    fd.append('sender', $('fSender').value); fd.append('event_date', $('fEvDate').value);
+    fd.append('place', $('fPlace').value); fd.append('detail', $('fDetail').value);
+  } else { fd.append('caption', $('fCap').value); fd.append('want_date', $('fDate').value); }
+  if (FORM.pid) { fd.append('keep_ids', keepIds.join(',')); fd.append('note', $('fNote').value); }
   FORM.files.forEach(f => fd.append('files', f.blob, f.name));
   const btn = $('fSend'); btn.disabled = true; const old = btn.innerHTML;
   btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>กำลังส่ง…';
   try {
-    const res = await fetch(FORM.pid ? `/api/pr/posts/${FORM.pid}/version` : '/api/pr/posts', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const res = await fetch(FORM.pid ? `/api/pr/posts/${FORM.pid}/version` : raw ? '/api/pr/raw' : '/api/pr/posts', { method: 'POST', body: fd, credentials: 'same-origin' });
     if (res.status === 401) { location.href = '/login.html?next=' + encodeURIComponent(location.pathname + location.search); return; }
     const r = await res.json().catch(() => ({ message: 'ส่งไม่สำเร็จ (' + res.status + ')' }));
     if (!res.ok || r.success === false) throw new Error(r.message || 'ส่งไม่สำเร็จ');

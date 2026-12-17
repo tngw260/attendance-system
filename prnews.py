@@ -2,6 +2,8 @@
 ประชาสัมพันธ์ (ลงเพจ Facebook โรงเรียน) — ทุกชิ้นต้องผ่านรอง ผอ. ตรวจก่อนลงเพจ
 
 ขั้นตอน
+  0. ส่งรูป    ครูที่ไปงาน/ประชุม ส่งรูป + ชื่องาน วันที่ สถานที่ รายละเอียด ให้ผู้รับผิดชอบ (ผู้ลงเพจ) → สถานะ raw
+               ผู้รับผิดชอบเลือกรูป เขียนแคปชัน แล้วส่งให้รองตรวจ (ผู้รับผิดชอบเป็นคนแก้เมื่อรองขอแก้)
   1. ส่งตรวจ   ใครก็ได้ที่ล็อกอิน (ครูฝ้ายทำจดหมายข่าว / ครูพรเทพข่าวกิจกรรม) อัปภาพ + ร่างแคปชัน + วันที่อยากลง + ด่วน
   2. ตรวจ      ผู้ตรวจ (ตั้งค่า pr_reviewers = ชื่อผู้ใช้ คั่นด้วยจุลภาค · เริ่มต้น pukkanya) กด อนุมัติ / ขอแก้ + ความเห็น
                แก้ชื่อเรื่อง/แคปชันเองได้ในขั้นเดียว (เป็นฉบับใหม่ ใช้ภาพเดิม เก็บข้อความเดิมไว้ในประวัติ) · ภาพต้องขอแก้
@@ -58,17 +60,17 @@ CREATE TABLE IF NOT EXISTS pr_events (
     post_id  INTEGER NOT NULL,
     at       TEXT,
     by_name  TEXT DEFAULT '',
-    action   TEXT NOT NULL,          -- submit / revise_submit / reviewer_edit / approve / revise / posted / cancel / reopen
+    action   TEXT NOT NULL,          -- raw_submit / compose / submit / revise_submit / reviewer_edit / approve / revise / posted / cancel / reopen
     version  INTEGER,
     note     TEXT DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_pr_events_post ON pr_events(post_id);
 """
 
-STATUS_TH = {'review': 'รอรองตรวจ', 'revise': 'ขอแก้', 'approved': 'อนุมัติแล้ว รอลงเพจ',
+STATUS_TH = {'raw': 'รูปรอทำข่าว', 'review': 'รอรองตรวจ', 'revise': 'ขอแก้', 'approved': 'อนุมัติแล้ว รอลงเพจ',
              'posted': 'ลงเพจแล้ว', 'cancelled': 'ยกเลิก'}
 IMG_MAX = 6 * 1024 * 1024          # ต่อภาพ (ย่อในเบราว์เซอร์แล้ว ปกติ < 1.5 MB)
-IMG_COUNT = 12                     # ต่อฉบับ
+IMG_COUNT = 30                     # ต่อฉบับ
 DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 
 
@@ -82,6 +84,11 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         con.executescript(SCHEMA)
         for k, v in (('pr_reviewers', 'pukkanya'), ('pr_posters', '')):
             con.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', (k, v))
+        cols = {r[1] for r in con.execute('PRAGMA table_info(pr_posts)')}
+        for c, t in (('event_date', "TEXT DEFAULT ''"), ('place', "TEXT DEFAULT ''"), ('detail', "TEXT DEFAULT ''"),
+                     ('editor_id', 'INTEGER'), ('editor_name', "TEXT DEFAULT ''")):       # ส่งรูปให้ผู้รับผิดชอบ (17 ธ.ค. 69)
+            if c not in cols:
+                con.execute(f'ALTER TABLE pr_posts ADD COLUMN {c} {t}')
 
     def bad(msg, code=400):
         return jsonify(success=False, message=msg), code
@@ -129,7 +136,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         return deco
 
     def can_edit(me, p):
-        return p['status'] not in ('posted', 'cancelled') and (me['admin'] or p['owner_id'] == me['uid'])
+        """เจ้าของ (ผู้ส่ง) / ผู้รับผิดชอบ (ผู้ลงเพจ) / แอดมิน · ลงเพจแล้วหรือยกเลิกแล้วแก้ไม่ได้"""
+        return p['status'] not in ('posted', 'cancelled') and (me['admin'] or me['poster'] or p['owner_id'] == me['uid'])
 
     def event(con, pid, me, action, version=None, note=''):
         con.execute('INSERT INTO pr_events (post_id, at, by_name, action, version, note) VALUES (?,?,?,?,?,?)',
@@ -199,6 +207,13 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 for un in names(key):
                     r = con.execute('SELECT username, full_name FROM users WHERE lower(username)=?', (un,)).fetchone()
                     out[dst].append(dict(username=un, full_name=r['full_name'] if r else '', exists=bool(r)))
+            out['teachers'] = [r['name'] for r in con.execute(
+                'SELECT name FROM tt_teachers WHERE COALESCE(active,1)=1 ORDER BY sort_order, id')] \
+                if con.execute("SELECT 1 FROM sqlite_master WHERE name='tt_teachers'").fetchone() else []
+            if me['uid']:
+                t = con.execute('SELECT name FROM tt_teachers WHERE user_id=?', (me['uid'],)).fetchone() \
+                    if out['teachers'] else None
+                out['my_teacher'] = t['name'] if t else ''
             if me['admin']:
                 out['users'] = [dict(r) for r in con.execute('SELECT username, full_name, role FROM users ORDER BY full_name')]
                 out['director_key'] = bool((s.get('director_view_key') or '').strip())
@@ -233,8 +248,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             q += ' WHERE status=?'
             args.append(st)
         elif st == 'active':
-            q += " WHERE status IN ('review','revise','approved')"
-        q += ' ORDER BY CASE status WHEN \'review\' THEN 0 WHEN \'approved\' THEN 1 WHEN \'revise\' THEN 2 ELSE 3 END, ' \
+            q += " WHERE status IN ('raw','review','revise','approved')"
+        q += ' ORDER BY CASE status WHEN \'review\' THEN 0 WHEN \'raw\' THEN 1 WHEN \'approved\' THEN 2 WHEN \'revise\' THEN 3 ELSE 4 END, ' \
              'urgent DESC, COALESCE(updated_at, created_at) DESC LIMIT 300'
         with get_db() as con:
             rows = con.execute(q, args).fetchall()
@@ -296,6 +311,33 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             event(con, pid, me, 'submit', 1)
         return jsonify(success=True, id=pid, message='ส่งให้รองตรวจแล้ว')
 
+    @app.post('/api/pr/raw')
+    @ident(write=True)
+    def pr_raw(me):
+        """ขั้น 0: ครูที่ไปงานส่งรูป + ข้อมูลงาน ให้ผู้รับผิดชอบทำข่าว"""
+        f = request.form
+        title = clean(f.get('title'), 200)
+        if not title:
+            return bad('ใส่ชื่องาน/กิจกรรมก่อน')
+        ev = (f.get('event_date') or '').strip()
+        ev = ev if DATE_RE.match(ev) else ''
+        sender = clean(f.get('sender'), 120) or me['name']          # บัญชีใช้ร่วมกัน → เลือกชื่อครูผู้ส่งเอง
+        items, err = read_images(request.files.getlist('files'))
+        if err:
+            return bad(err)
+        if not items:
+            return bad('แนบรูปอย่างน้อย 1 รูป')
+        t = now()
+        with get_db() as con:
+            cur = con.execute('INSERT INTO pr_posts (title, caption, status, version, owner_id, owner_name, event_date, place, '
+                              'detail, urgent, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                              (title, '', 'raw', 1, me['uid'], sender, ev, clean(f.get('place'), 200),
+                               clean(f.get('detail'), 3000), 1 if f.get('urgent') in ('1', 'true', 'on') else 0, t, t))
+            pid = cur.lastrowid
+            save_images(con, pid, 1, items)
+            event(con, pid, dict(me, name=sender), 'raw_submit', 1)
+        return jsonify(success=True, id=pid, message='ส่งรูปให้ผู้รับผิดชอบแล้ว')
+
     @app.post('/api/pr/posts/<int:pid>/version')
     @ident(write=True)
     def pr_new_version(me, pid):
@@ -303,6 +345,12 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         if not f['title']:
             return bad('ใส่ชื่อเรื่องก่อน')
         keep = request.form.get('keep_images') == '1'
+        keep_ids = None
+        if 'keep_ids' in request.form:                          # เลือกรูปเดิมที่จะใช้ทีละรูป (เรียงตามลำดับที่ส่งมา)
+            try:
+                keep_ids = [int(x) for x in request.form.get('keep_ids', '').split(',') if x.strip()]
+            except ValueError:
+                return bad('รายการรูปไม่ถูกต้อง')
         items, err = read_images(request.files.getlist('files'))
         if err:
             return bad(err)
@@ -312,8 +360,13 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 return bad('ไม่พบรายการนี้', 404)
             if not can_edit(me, p):
                 return bad('แก้ไม่ได้ — ลงเพจแล้ว/ยกเลิกแล้ว หรือไม่ใช่งานของคุณ', 403)
-            old = con.execute('SELECT file, name, size FROM pr_images WHERE post_id=? AND version=? ORDER BY ord, id',
+            old = con.execute('SELECT id, file, name, size FROM pr_images WHERE post_id=? AND version=? ORDER BY ord, id',
                               (pid, p['version'])).fetchall()
+            if keep_ids is not None:
+                by_id = {r['id']: r for r in old}
+                if any(i not in by_id for i in keep_ids):
+                    return bad('รูปเดิมไม่ตรงกับฉบับล่าสุด — โหลดหน้าใหม่แล้วลองอีกครั้ง', 409)
+                old, keep = [by_id[i] for i in dict.fromkeys(keep_ids)], True
             if not items and not (keep and old):
                 return bad('แนบภาพอย่างน้อย 1 ภาพ')
             if keep and len(old) + len(items) > IMG_COUNT:
@@ -334,12 +387,14 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             was = p['status']
             con.execute('UPDATE pr_posts SET title=?, caption=?, want_date=?, urgent=?, status=?, version=?, updated_at=? WHERE id=?',
                         (f['title'], f['caption'], f['want_date'], f['urgent'], 'review', v, now(), pid))
+            if was == 'raw':                             # ผู้รับผิดชอบทำข่าวจากรูปที่ครูส่ง → เป็นคนรับเรื่องเมื่อรองขอแก้
+                con.execute('UPDATE pr_posts SET editor_id=?, editor_name=? WHERE id=?', (me['uid'], me['name'], pid))
             note = clean(request.form.get('note'), 1000)
             if was == 'approved':
                 note = ('แก้หลังอนุมัติ ต้องตรวจใหม่' + (' · ' + note if note else ''))
-            event(con, pid, me, 'revise_submit', v, note)
-        return jsonify(success=True, message='ส่งฉบับแก้ให้รองตรวจแล้ว' if was != 'approved'
-                       else 'บันทึกแล้ว — แก้หลังอนุมัติ ต้องให้รองตรวจใหม่ก่อนลงเพจ')
+            event(con, pid, me, 'compose' if was == 'raw' else 'revise_submit', v, note)
+        msg = {'raw': 'ทำข่าวแล้ว ส่งให้รองตรวจแล้ว', 'approved': 'บันทึกแล้ว — แก้หลังอนุมัติ ต้องให้รองตรวจใหม่ก่อนลงเพจ'}
+        return jsonify(success=True, message=msg.get(was, 'ส่งฉบับแก้ให้รองตรวจแล้ว'))
 
     # ── รองตรวจ ─────────────────────────────────────────
     @app.post('/api/pr/posts/<int:pid>/review')
@@ -446,9 +501,11 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 return bad('ไม่พบรายการนี้', 404)
             if p['status'] != 'cancelled' or not (me['admin'] or p['owner_id'] == me['uid']):
                 return bad('เปิดใหม่ไม่ได้', 403)
-            con.execute("UPDATE pr_posts SET status='review', updated_at=? WHERE id=?", (now(), pid))
+            back = 'raw' if not p['editor_id'] and con.execute(            # ยังไม่เคยทำข่าวจากรูป → กลับไปรอทำข่าว
+                "SELECT 1 FROM pr_events WHERE post_id=? AND action='raw_submit'", (pid,)).fetchone() else 'review'
+            con.execute('UPDATE pr_posts SET status=?, updated_at=? WHERE id=?', (back, now(), pid))
             event(con, pid, me, 'reopen', p['version'])
-        return jsonify(success=True, message='ส่งกลับไปรอตรวจแล้ว')
+        return jsonify(success=True, message='เปิดใหม่แล้ว')
 
     @app.delete('/api/pr/posts/<int:pid>')
     @ident(write=True)
@@ -457,7 +514,7 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             p = con.execute('SELECT * FROM pr_posts WHERE id=?', (pid,)).fetchone()
             if not p:
                 return bad('ไม่พบรายการนี้', 404)
-            if not me['admin'] and not (p['owner_id'] == me['uid'] and p['status'] in ('review', 'revise', 'cancelled')):
+            if not me['admin'] and not (p['owner_id'] == me['uid'] and p['status'] in ('raw', 'review', 'revise', 'cancelled')):
                 return bad('ลบได้เฉพาะงานของตัวเองที่ยังไม่อนุมัติ (ลงเพจแล้วลบได้เฉพาะแอดมิน)', 403)
             files = {r['file'] for r in con.execute('SELECT file FROM pr_images WHERE post_id=?', (pid,))}
             con.execute('DELETE FROM pr_images WHERE post_id=?', (pid,))
@@ -476,11 +533,13 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
     def pr_home(me):
         with get_db() as con:
             c = {r['status']: r['n'] for r in con.execute(
-                "SELECT status, COUNT(*) n FROM pr_posts WHERE status IN ('review','approved','revise') GROUP BY status")}
+                "SELECT status, COUNT(*) n FROM pr_posts WHERE status IN ('raw','review','approved','revise') GROUP BY status")}
             urgent = con.execute("SELECT COUNT(*) FROM pr_posts WHERE status='review' AND urgent=1").fetchone()[0]
-            mine = con.execute("SELECT id, title, review_note FROM pr_posts WHERE status='revise' AND owner_id=? ORDER BY updated_at DESC",
+            mine = con.execute("SELECT id, title, review_note FROM pr_posts WHERE status='revise' AND COALESCE(editor_id, owner_id)=? "
+                               'ORDER BY updated_at DESC',
                                (me['uid'],)).fetchall() if me['uid'] else []
         return jsonify(reviewer=me['reviewer'], poster=me['poster'],
                        to_review=c.get('review', 0) if me['reviewer'] else 0, urgent=urgent if me['reviewer'] else 0,
                        to_post=c.get('approved', 0) if me['poster'] else 0,
+                       to_compose=c.get('raw', 0) if me['poster'] else 0,
                        my_revise=[dict(r) for r in mine])
