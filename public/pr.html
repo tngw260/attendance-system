@@ -225,6 +225,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                  me.director && '<span class="badge text-bg-info">ผอ. ดูอย่างเดียว</span>'].filter(Boolean);
   const revNames = META.reviewers.map(r => r.full_name || r.username).join(', ');
   $('roleLine').innerHTML = (roles.length ? 'คุณเป็น ' + roles.join(' ') + ' · ' : '') + `ผู้ตรวจ: ${esc(revNames || '—')}`;
+  if (!roles.length && !me.admin) $('roleLine').innerHTML += ' · <span class="text-muted">คุณเห็นเฉพาะเรื่องที่ส่งเอง + ข่าวที่ลงเพจแล้ว</span>';
   if (me.admin && META.reviewers.some(r => !r.exists))
     $('alertBox').innerHTML = `<div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>ยังไม่มีบัญชีผู้ใช้ชื่อ
       <b>${esc(META.reviewers.filter(r => !r.exists).map(r => r.username).join(', '))}</b> — สร้างบัญชีที่หน้า "ผู้ใช้" หรือเลือกผู้ตรวจใหม่ในปุ่มตั้งค่า</div>`;

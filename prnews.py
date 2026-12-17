@@ -12,6 +12,7 @@
 
 ระบบไม่โพสต์ลง Facebook เอง (ต้องใช้แอป + โทเคนเพจ) — คนกดโพสต์เอง ระบบล็อกว่าอะไรผ่านรองแล้ว และเก็บประวัติ
 ผอ. ดูได้อย่างเดียว ผ่านลิงก์หน้า ผอ. (?key=director_view_key)
+การมองเห็น: ครูทั่วไปเห็นเฉพาะเรื่องที่ตัวเองส่ง (บัญชีเดียวกัน) + ข่าวที่ลงเพจแล้ว · ผู้รับผิดชอบ/รอง/แอดมิน/ผอ. เห็นทั้งหมด
 
 ตาราง
   pr_posts    1 ชิ้นข่าว · version = ฉบับล่าสุด · approved_version = ฉบับที่รองอนุมัติ
@@ -135,6 +136,16 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             return wrapper
         return deco
 
+    def staff(me):
+        return me['admin'] or me['reviewer'] or me['poster'] or me['director']
+
+    def vis(me):
+        """ครูทั่วไปเห็นเฉพาะเรื่องที่ตัวเองส่ง (บัญชีเดียวกัน) + ข่าวที่ลงเพจแล้ว · ผู้รับผิดชอบ/รอง/แอดมิน/ผอ. เห็นทั้งหมด"""
+        return ('1=1', []) if staff(me) else ("(owner_id=? OR status='posted')", [me['uid']])
+
+    def can_see(me, p):
+        return staff(me) or p['owner_id'] == me['uid'] or p['status'] == 'posted'
+
     def can_edit(me, p):
         """เจ้าของ (ผู้ส่ง) / ผู้รับผิดชอบ (ผู้ลงเพจ) / แอดมิน · ลงเพจแล้วหรือยกเลิกแล้วแก้ไม่ได้"""
         return p['status'] not in ('posted', 'cancelled') and (me['admin'] or me['poster'] or p['owner_id'] == me['uid'])
@@ -242,19 +253,20 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
     @ident()
     def pr_list(me):
         st = request.args.get('status', '')
-        q = 'SELECT * FROM pr_posts'
-        args = []
+        vw, args = vis(me)
+        q = f'SELECT * FROM pr_posts WHERE {vw}'
         if st in STATUS_TH:
-            q += ' WHERE status=?'
-            args.append(st)
+            q += ' AND status=?'
+            args = args + [st]
         elif st == 'active':
-            q += " WHERE status IN ('raw','review','revise','approved')"
+            q += " AND status IN ('raw','review','revise','approved')"
         q += ' ORDER BY CASE status WHEN \'review\' THEN 0 WHEN \'raw\' THEN 1 WHEN \'approved\' THEN 2 WHEN \'revise\' THEN 3 ELSE 4 END, ' \
              'urgent DESC, COALESCE(updated_at, created_at) DESC LIMIT 300'
         with get_db() as con:
             rows = con.execute(q, args).fetchall()
             out = [brief(con, r, me) for r in rows]
-            counts = {r['status']: r['n'] for r in con.execute('SELECT status, COUNT(*) n FROM pr_posts GROUP BY status')}
+            vw, va = vis(me)
+            counts = {r['status']: r['n'] for r in con.execute(f'SELECT status, COUNT(*) n FROM pr_posts WHERE {vw} GROUP BY status', va)}
         return jsonify(posts=out, counts=counts)
 
     @app.get('/api/pr/posts/<int:pid>')
@@ -262,8 +274,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
     def pr_get(me, pid):
         with get_db() as con:
             p = con.execute('SELECT * FROM pr_posts WHERE id=?', (pid,)).fetchone()
-            if not p:
-                return bad('ไม่พบรายการนี้', 404)
+            if not p or not can_see(me, p):
+                return bad('ไม่พบรายการนี้ (หรือไม่ใช่เรื่องที่คุณส่ง)', 404)
             d = brief(con, p, me)
             allimg = imgs_of(con, pid)
             d['versions'] = {}
@@ -276,8 +288,10 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
     @ident()
     def pr_img(me, iid):
         with get_db() as con:
-            r = con.execute('SELECT i.*, p.title FROM pr_images i JOIN pr_posts p ON p.id=i.post_id WHERE i.id=?',
+            r = con.execute('SELECT i.*, p.title, p.owner_id, p.status FROM pr_images i JOIN pr_posts p ON p.id=i.post_id WHERE i.id=?',
                             (iid,)).fetchone()
+        if r and not can_see(me, r):
+            r = None
         path = os.path.join(img_dir, r['file']) if r else ''
         if not r or not os.path.isfile(path):
             return bad('ไม่พบภาพ', 404)
