@@ -73,6 +73,8 @@ STATUS_TH = {'raw': 'รูปรอทำข่าว', 'review': 'รอรอ
 IMG_MAX = 6 * 1024 * 1024          # ต่อภาพ (ย่อในเบราว์เซอร์แล้ว ปกติ < 1.5 MB)
 IMG_COUNT = 30                     # ต่อฉบับ
 DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+CATEGORIES = ['กิจกรรมนักเรียน', 'รางวัล/ความสำเร็จ', 'ประชุม/อบรม/พัฒนาครู', 'ประกาศ/ประชาสัมพันธ์', 'จดหมายข่าว',
+              'ชุมชน/ผู้ปกครอง', 'อื่น ๆ']
 
 
 def init(app, get_db, login_required, current_user, get_settings, data_dir=None):
@@ -87,7 +89,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             con.execute('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)', (k, v))
         cols = {r[1] for r in con.execute('PRAGMA table_info(pr_posts)')}
         for c, t in (('event_date', "TEXT DEFAULT ''"), ('place', "TEXT DEFAULT ''"), ('detail', "TEXT DEFAULT ''"),
-                     ('editor_id', 'INTEGER'), ('editor_name', "TEXT DEFAULT ''")):       # ส่งรูปให้ผู้รับผิดชอบ (17 ธ.ค. 69)
+                     ('editor_id', 'INTEGER'), ('editor_name', "TEXT DEFAULT ''"),
+                     ('category', "TEXT DEFAULT ''")):                               # ประเภทข่าว (ใช้ในรายงาน)       # ส่งรูปให้ผู้รับผิดชอบ (17 ธ.ค. 69)
             if c not in cols:
                 con.execute(f'ALTER TABLE pr_posts ADD COLUMN {c} {t}')
 
@@ -204,15 +207,16 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         want = (f.get('want_date') or '').strip()
         if want and not DATE_RE.match(want):
             want = ''
+        cat = (f.get('category') or '').strip()
         return dict(title=title, caption=clean(f.get('caption'), 5000), want_date=want,
-                    urgent=1 if f.get('urgent') in ('1', 'true', 'on') else 0)
+                    urgent=1 if f.get('urgent') in ('1', 'true', 'on') else 0, category=cat if cat in CATEGORIES else '')
 
     # ── ฉันคือใคร + ตั้งค่า ─────────────────────────────────
     @app.get('/api/pr/me')
     @ident()
     def pr_me(me):
         s = get_settings()
-        out = dict(me=me, reviewers=[], posters=[], status_th=STATUS_TH)
+        out = dict(me=me, reviewers=[], posters=[], status_th=STATUS_TH, categories=CATEGORIES)
         with get_db() as con:
             for key, dst in (('pr_reviewers', 'reviewers'), ('pr_posters', 'posters')):
                 for un in names(key):
@@ -317,9 +321,10 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             return bad('แนบภาพอย่างน้อย 1 ภาพ')
         t = now()
         with get_db() as con:
-            cur = con.execute('INSERT INTO pr_posts (title, caption, want_date, urgent, status, version, owner_id, owner_name, '
-                              'created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-                              (f['title'], f['caption'], f['want_date'], f['urgent'], 'review', 1, me['uid'], me['name'], t, t))
+            cur = con.execute('INSERT INTO pr_posts (title, caption, want_date, urgent, category, status, version, owner_id, owner_name, '
+                              'created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                              (f['title'], f['caption'], f['want_date'], f['urgent'], f['category'], 'review', 1, me['uid'],
+                               me['name'], t, t))
             pid = cur.lastrowid
             save_images(con, pid, 1, items)
             event(con, pid, me, 'submit', 1)
@@ -336,6 +341,8 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         ev = (f.get('event_date') or '').strip()
         ev = ev if DATE_RE.match(ev) else ''
         sender = clean(f.get('sender'), 120) or me['name']          # บัญชีใช้ร่วมกัน → เลือกชื่อครูผู้ส่งเอง
+        cat = (f.get('category') or '').strip()
+        cat = cat if cat in CATEGORIES else ''
         items, err = read_images(request.files.getlist('files'))
         if err:
             return bad(err)
@@ -344,9 +351,9 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
         t = now()
         with get_db() as con:
             cur = con.execute('INSERT INTO pr_posts (title, caption, status, version, owner_id, owner_name, event_date, place, '
-                              'detail, urgent, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+                              'detail, urgent, category, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                               (title, '', 'raw', 1, me['uid'], sender, ev, clean(f.get('place'), 200),
-                               clean(f.get('detail'), 3000), 1 if f.get('urgent') in ('1', 'true', 'on') else 0, t, t))
+                               clean(f.get('detail'), 3000), 1 if f.get('urgent') in ('1', 'true', 'on') else 0, cat, t, t))
             pid = cur.lastrowid
             save_images(con, pid, 1, items)
             event(con, pid, dict(me, name=sender), 'raw_submit', 1)
@@ -399,8 +406,9 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
                 con.execute('INSERT INTO pr_images (post_id, version, ord, file, name, size) VALUES (?,?,?,?,?,?)',
                             (pid, v, n + i, fn, name, len(data)))
             was = p['status']
-            con.execute('UPDATE pr_posts SET title=?, caption=?, want_date=?, urgent=?, status=?, version=?, updated_at=? WHERE id=?',
-                        (f['title'], f['caption'], f['want_date'], f['urgent'], 'review', v, now(), pid))
+            con.execute('UPDATE pr_posts SET title=?, caption=?, want_date=?, urgent=?, category=?, status=?, version=?, updated_at=? '
+                        'WHERE id=?', (f['title'], f['caption'], f['want_date'], f['urgent'], f['category'] or p['category'] or '',
+                                       'review', v, now(), pid))
             if was == 'raw':                             # ผู้รับผิดชอบทำข่าวจากรูปที่ครูส่ง → เป็นคนรับเรื่องเมื่อรองขอแก้
                 con.execute('UPDATE pr_posts SET editor_id=?, editor_name=? WHERE id=?', (me['uid'], me['name'], pid))
             note = clean(request.form.get('note'), 1000)
@@ -540,6 +548,46 @@ def init(app, get_db, login_required, current_user, get_settings, data_dir=None)
             except OSError:
                 pass
         return jsonify(success=True, message='ลบแล้ว')
+
+    # ── รายงานสรุป (พิมพ์ได้) ─────────────────────────────────
+    @app.get('/api/pr/report')
+    @ident()
+    def pr_report(me):
+        """ข่าวที่ลงเพจแล้วในช่วงวันที่ (ตามวันลงเพจ) + สรุปรายเดือน/ประเภท + สถิติขั้นตอน · เฉพาะผู้รับผิดชอบ/รอง/แอดมิน/ผอ."""
+        if not staff(me):
+            return bad('รายงานดูได้เฉพาะผู้รับผิดชอบ รอง ผอ. และแอดมิน', 403)
+        d_from, d_to = request.args.get('from', ''), request.args.get('to', '')
+        if not (DATE_RE.match(d_from) and DATE_RE.match(d_to)) or d_from > d_to:
+            return bad('ระบุช่วงวันที่ให้ถูกต้อง')
+        with get_db() as con:
+            rows = con.execute("SELECT * FROM pr_posts WHERE status='posted' AND substr(posted_at,1,10) BETWEEN ? AND ? "
+                               'ORDER BY posted_at', (d_from, d_to)).fetchall()
+            items, waits, revs = [], [], 0
+            for p in rows:
+                ev = con.execute('SELECT action, at FROM pr_events WHERE post_id=? ORDER BY id', (p['id'],)).fetchall()
+                sub = next((e['at'] for e in ev if e['action'] in ('submit', 'compose')), None)
+                ok = next((e['at'] for e in ev if e['action'] == 'approve'), None)
+                if sub and ok and ok >= sub:
+                    t0 = datetime.datetime.strptime(sub, '%Y-%m-%d %H:%M:%S')
+                    t1 = datetime.datetime.strptime(ok, '%Y-%m-%d %H:%M:%S')
+                    waits.append((t1 - t0).total_seconds() / 3600)
+                n_rev = sum(1 for e in ev if e['action'] == 'revise')
+                revs += 1 if n_rev else 0
+                n_img = con.execute('SELECT COUNT(*) FROM pr_images WHERE post_id=? AND version=?',
+                                    (p['id'], p['version'])).fetchone()[0]
+                items.append(dict(id=p['id'], title=p['title'], category=p['category'] or 'อื่น ๆ', posted_at=p['posted_at'],
+                                  event_date=p['event_date'], owner_name=p['owner_name'], editor_name=p['editor_name'],
+                                  reviewed_by=p['reviewed_by'], post_url=p['post_url'], images=n_img, revisions=n_rev))
+            pending = {r['status']: r['n'] for r in con.execute(
+                "SELECT status, COUNT(*) n FROM pr_posts WHERE status IN ('raw','review','revise','approved') GROUP BY status")}
+        by_month, by_cat = {}, {}
+        for it in items:
+            by_month[it['posted_at'][:7]] = by_month.get(it['posted_at'][:7], 0) + 1
+            by_cat[it['category']] = by_cat.get(it['category'], 0) + 1
+        cats = [c for c in CATEGORIES if c in by_cat] + [c for c in by_cat if c not in CATEGORIES]
+        return jsonify(items=items, total=len(items), by_month=by_month, by_cat=[dict(name=c, n=by_cat[c]) for c in cats],
+                       avg_wait_h=round(sum(waits) / len(waits), 1) if waits else None, with_revision=revs,
+                       pending=pending, school=get_settings().get('school_name') or '')
 
     # ── หน้าแรก: งานที่รอฉัน ─────────────────────────────────
     @app.get('/api/pr/home')

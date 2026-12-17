@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="referrer" content="no-referrer">
+  <title>รายงานการประชาสัมพันธ์</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="preload" href="/fonts/THSarabunNew-Regular.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/fonts/THSarabunNew-Bold.woff" as="font" type="font/woff" crossorigin>
+  <style>
+    @font-face { font-family: 'THSarabunDoc'; font-weight: 400; font-display: block; src: url('/fonts/THSarabunNew-Regular.woff') format('woff'); }
+    @font-face { font-family: 'THSarabunDoc'; font-weight: 700; font-display: block; src: url('/fonts/THSarabunNew-Bold.woff') format('woff'); }
+    @page { size: A4; margin: 15mm 15mm 15mm 20mm; }
+    body { background: #e9ecef; }
+    .controls { max-width: 210mm; margin: 14px auto 0; display: flex; flex-wrap: wrap; gap: .5rem; align-items: end; }
+    .controls .form-select, .controls .form-control { width: auto; }
+    .sheet { width: 210mm; min-height: 297mm; margin: 12px auto 30px; background: #fff; padding: 15mm 15mm 15mm 20mm;
+             box-shadow: 0 2px 12px rgba(0,0,0,.15); font-family: 'THSarabunDoc', 'TH Sarabun New', sans-serif; font-size: 16pt;
+             line-height: 1.25; color: #000; }
+    .sheet h1 { font-size: 20pt; font-weight: 700; text-align: center; margin: 0; }
+    .sheet .sub { text-align: center; font-size: 16pt; margin-bottom: 8pt; }
+    .sheet h2 { font-size: 17pt; font-weight: 700; margin: 12pt 0 4pt; }
+    .sheet table { width: 100%; border-collapse: collapse; margin-bottom: 6pt; }
+    .sheet th, .sheet td { border: .6pt solid #000; padding: 1pt 5pt; vertical-align: top; }
+    .sheet th { font-weight: 700; text-align: center; background: #f2f2f2; }
+    .sheet td.c { text-align: center; } .sheet td.r { text-align: right; }
+    .sheet .lk { font-size: 12pt; word-break: break-all; }
+    .sheet .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6pt; margin: 4pt 0 6pt; }
+    .sheet .stats div { border: .6pt solid #000; border-radius: 4pt; text-align: center; padding: 3pt; }
+    .sheet .stats b { display: block; font-size: 22pt; line-height: 1.1; }
+    .sheet .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 10pt; }
+    .sheet .bar { display: inline-block; height: 9pt; background: #555; vertical-align: middle; margin-right: 4pt; }
+    .sign { margin-top: 24pt; margin-left: 50%; text-align: center; }
+    .sign [contenteditable] { outline: none; border-bottom: 1px dashed #bbb; min-width: 8em; display: inline-block; }
+    .muted { color: #555; }
+    @media print {
+      body { background: #fff; }
+      .controls, .no-print { display: none !important; }
+      .sheet { margin: 0; padding: 0; box-shadow: none; width: auto; min-height: 0; }
+      .sign [contenteditable] { border-bottom: 0; }
+      tr { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+<div class="controls no-print">
+  <a class="btn btn-outline-secondary" id="back" href="/pr.html"><i class="bi bi-arrow-left"></i> กลับ</a>
+  <div><label class="form-label small mb-0">ช่วงเวลา</label>
+    <select class="form-select" id="preset" onchange="applyPreset()"></select></div>
+  <div><label class="form-label small mb-0">ตั้งแต่</label><input class="form-control" type="date" id="dFrom" onchange="load()"></div>
+  <div><label class="form-label small mb-0">ถึง</label><input class="form-control" type="date" id="dTo" onchange="load()"></div>
+  <button class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer me-1"></i>พิมพ์ / บันทึก PDF</button>
+  <div class="small text-muted w-100">นับเฉพาะข่าวที่ลงเพจแล้ว ตามวันที่ลงเพจ · ชื่อผู้รายงานแตะแก้ได้ก่อนพิมพ์</div>
+</div>
+<div class="sheet" id="sheet"><div class="text-center text-muted py-5">กำลังโหลด…</div></div>
+
+<script src="/js/common.js?v=20261217a"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DKEY = new URLSearchParams(location.search).get('key') || '';
+const api = url => apiFetch(url + (DKEY ? `&key=${encodeURIComponent(DKEY)}` : ''));
+const MONF = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+const MONS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const dLong = s => { const [y, m, d] = s.split('-').map(Number); return `${d} ${MONF[m - 1]} ${y + 543}`; };
+const dShort = s => { const [y, m, d] = s.slice(0, 10).split('-').map(Number); return `${d} ${MONS[m - 1]} ${String(y + 543).slice(2)}`; };
+const pad = n => String(n).padStart(2, '0');
+const iso = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
+const lastDay = (y, m) => new Date(y, m, 0).getDate();
+const who = n => /^\s*(นาย|นาง|ครู|รอง|ผอ\.|ผู้อำนวยการ|ผู้ดูแล)/.test(n || '') ? (n || '') : (n ? kru(n) : '');
+
+function presets() {
+  const t = new Date(), y = t.getFullYear(), m = t.getMonth() + 1;
+  const pm = m === 1 ? [y - 1, 12] : [y, m - 1];
+  const fy = m >= 10 ? y + 1 : y;                         // ปีงบประมาณ: 1 ต.ค. – 30 ก.ย.
+  const ay = m >= 5 ? y : y - 1;                          // ปีการศึกษา: พ.ค. – เม.ย. (ประมาณ)
+  const t1 = m >= 5 && m <= 10;                           // ภาคเรียนที่ 1 ≈ พ.ค.–ต.ค. · ภาคเรียนที่ 2 ≈ พ.ย.–เม.ย.
+  return [
+    ['m', `เดือนนี้ (${MONF[m - 1]} ${y + 543})`, iso(y, m, 1), iso(y, m, lastDay(y, m))],
+    ['pm', `เดือนก่อน (${MONF[pm[1] - 1]} ${pm[0] + 543})`, iso(pm[0], pm[1], 1), iso(pm[0], pm[1], lastDay(pm[0], pm[1]))],
+    ['t', t1 ? `ภาคเรียนที่ 1/${ay + 543}` : `ภาคเรียนที่ 2/${ay + 543}`, t1 ? iso(ay, 5, 1) : iso(ay, 11, 1), t1 ? iso(ay, 10, 31) : iso(ay + 1, 4, 30)],
+    ['fy', `ปีงบประมาณ ${fy + 543}`, iso(fy - 1, 10, 1), iso(fy, 9, 30)],
+    ['ay', `ปีการศึกษา ${ay + 543}`, iso(ay, 5, 1), iso(ay + 1, 4, 30)],
+    ['c', 'กำหนดเอง', '', ''],
+  ];
+}
+function applyPreset() {
+  const p = presets().find(x => x[0] === $('preset').value);
+  if (p && p[2]) { $('dFrom').value = p[2]; $('dTo').value = p[3]; }
+  load();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  if (DKEY) $('back').href = '/pr.html?key=' + encodeURIComponent(DKEY);
+  $('preset').innerHTML = presets().map(p => `<option value="${p[0]}">${p[1]}</option>`).join('');
+  $('preset').value = 'm'; applyPreset();
+});
+
+let REP = null;
+async function load() {
+  const f = $('dFrom').value, t = $('dTo').value;
+  if (!f || !t) return;
+  const p = presets().find(x => x[2] === f && x[3] === t);
+  $('preset').value = p ? p[0] : 'c';
+  try { REP = await api(`/api/pr/report?from=${f}&to=${t}`); }
+  catch (e) { if (e.message !== 'unauthorized') $('sheet').innerHTML = `<div class="alert alert-warning">${esc(e.message)}</div>`; return; }
+  render(f, t, p ? (p[1].match(/\((.*)\)$/) || [])[1] || p[1] : '');      // เดือนนี้ (ธันวาคม 2569) → ธันวาคม 2569
+}
+
+function render(f, t, label) {
+  const r = REP, total = r.total, imgs = r.items.reduce((a, b) => a + b.images, 0);
+  const pct = n => total ? (n * 100 / total).toFixed(1) : '0.0';
+  const maxCat = Math.max(1, ...r.by_cat.map(c => c.n));
+  const months = Object.keys(r.by_month).sort();
+  const pend = r.pending || {}, pendN = (pend.raw || 0) + (pend.review || 0) + (pend.revise || 0) + (pend.approved || 0);
+  const sameMonth = f.slice(0, 7) === t.slice(0, 7);
+  let h = `<h1>รายงานการประชาสัมพันธ์ผ่านเพจ Facebook</h1>
+    <div class="sub">${esc(r.school || 'โรงเรียน')}<br>${label && !/กำหนดเอง/.test(label) ? esc(label) + ' · ' : ''}ระหว่างวันที่ ${dLong(f)} ถึง ${dLong(t)}</div>
+    <h2>1. สรุปผล</h2>
+    <div class="stats">
+      <div><b>${total}</b>ข่าวที่ลงเพจ</div>
+      <div><b>${imgs}</b>ภาพที่เผยแพร่</div>
+      <div><b>${r.avg_wait_h == null ? '–' : r.avg_wait_h < 1 ? '&lt; 1 ชม.' : r.avg_wait_h < 24 ? r.avg_wait_h + ' ชม.' : (r.avg_wait_h / 24).toFixed(1) + ' วัน'}</b>เวลาเฉลี่ยส่ง → อนุมัติ</div>
+      <div><b>${r.with_revision}</b>ข่าวที่ผ่านการแก้ไขตามคำแนะนำของรอง ผอ.</div>
+    </div>
+    <p style="text-indent:2.5em;margin:4pt 0">ข่าวทุกเรื่องผ่านการตรวจสอบและอนุมัติจากรองผู้อำนวยการก่อนเผยแพร่${total ? ` โดยมีข่าวที่ปรับแก้ตามคำแนะนำ ${r.with_revision} เรื่อง คิดเป็นร้อยละ ${pct(r.with_revision)}` : ''}${pendN ? ` · ขณะจัดทำรายงานมีงานอยู่ระหว่างดำเนินการ ${pendN} เรื่อง` : ''}</p>
+    <div class="${sameMonth ? '' : 'twocol'}" style="${sameMonth ? 'width:70%' : ''}">
+      <div><table><thead><tr><th>ประเภทข่าว</th><th style="width:16%">จำนวน</th><th style="width:20%">ร้อยละ</th></tr></thead><tbody>
+        ${r.by_cat.length ? r.by_cat.map(c => `<tr><td><span class="bar" style="width:${Math.round(c.n * 28 / maxCat)}pt"></span>${esc(c.name)}</td><td class="c">${c.n}</td><td class="c">${pct(c.n)}</td></tr>`).join('')
+          : '<tr><td colspan="3" class="c muted">—</td></tr>'}
+        <tr><th>รวม</th><th>${total}</th><th>${total ? '100.0' : '0.0'}</th></tr></tbody></table></div>
+      <div>${sameMonth ? '' : `<table><thead><tr><th>เดือน</th><th style="width:22%">จำนวนข่าว</th></tr></thead><tbody>
+        ${months.length ? months.map(k => { const [y, m] = k.split('-').map(Number); return `<tr><td>${MONF[m - 1]} ${y + 543}</td><td class="c">${r.by_month[k]}</td></tr>`; }).join('')
+          : '<tr><td colspan="2" class="c muted">—</td></tr>'}</tbody></table>`}</div>
+    </div>
+    <h2>2. รายการข่าวที่เผยแพร่</h2>
+    <table><thead><tr><th style="width:6%">ที่</th><th style="width:12%">วันที่ลงเพจ</th><th>เรื่อง</th><th style="width:17%">ประเภท</th><th style="width:19%">ผู้ส่ง / ผู้ทำข่าว</th><th style="width:7%">ภาพ</th></tr></thead><tbody>
+      ${r.items.length ? r.items.map((it, i) => `<tr><td class="c">${i + 1}</td><td class="c">${dShort(it.posted_at)}</td>
+        <td>${esc(it.title)}${it.post_url ? `<div class="lk"><a href="${esc(it.post_url)}" target="_blank" rel="noopener">${esc(it.post_url.replace(/^https:\/\/(www\.)?/, ''))}</a></div>` : ''}</td>
+        <td>${esc(it.category)}</td><td>${esc(who(it.owner_name))}${it.editor_name && it.editor_name !== it.owner_name ? `<br><span class="muted">${esc(who(it.editor_name))}</span>` : ''}</td>
+        <td class="c">${it.images}</td></tr>`).join('') : '<tr><td colspan="6" class="c muted">ยังไม่มีข่าวที่ลงเพจในช่วงนี้</td></tr>'}
+    </tbody></table>
+    <div class="sign">
+      ลงชื่อ ......................................................... ผู้รายงาน<br>
+      (<span contenteditable="true" id="sName">${esc(localStorage.getItem('prReportName') || '')}</span>)<br>
+      <span contenteditable="true" id="sRole">${esc(localStorage.getItem('prReportRole') || 'ผู้รับผิดชอบงานประชาสัมพันธ์')}</span>
+    </div>`;
+  $('sheet').innerHTML = h;
+  ['sName', 'sRole'].forEach(id => $(id).addEventListener('input', e =>
+    localStorage.setItem(id === 'sName' ? 'prReportName' : 'prReportRole', e.target.textContent.trim())));
+}
+</script>
+</body>
+</html>

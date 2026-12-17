@@ -84,6 +84,7 @@
   <div class="d-flex flex-wrap gap-2 align-items-center mb-3">
     <div class="st-tabs" id="stTabs"></div>
     <div class="ms-auto d-flex gap-2">
+      <a class="btn btn-outline-secondary" id="btnReport" href="/pr-report.html" hidden><i class="bi bi-bar-chart me-1"></i>รายงาน</a>
       <button class="btn btn-outline-secondary" id="btnCfg" onclick="openCfg()" hidden><i class="bi bi-gear me-1"></i>ตั้งค่า</button>
       <button class="btn btn-outline-primary" id="btnRaw" onclick="openForm(null, 'raw')" hidden><i class="bi bi-camera me-1"></i>ส่งรูปให้ผู้รับผิดชอบ</button>
       <button class="btn btn-primary" id="btnNew" onclick="openForm()" hidden><i class="bi bi-plus-lg me-1"></i>ส่งข่าวให้รองตรวจ</button>
@@ -118,6 +119,10 @@
         <div class="mb-3">
           <label class="form-label fw-bold"><span id="fNameLbl">ชื่อเรื่อง</span> <span class="text-danger">*</span></label>
           <input class="form-control" id="fName" maxlength="200" placeholder="เช่น จดหมายข่าวฉบับที่ 5 เดือนธันวาคม 2569">
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold">ประเภทข่าว <span class="text-danger">*</span></label>
+          <select class="form-select" id="fCat"></select>
         </div>
         <div class="mb-3">
           <label class="form-label fw-bold"><span id="fImgLbl">ภาพที่จะลงเพจ</span> <span class="text-danger">*</span></label>
@@ -221,6 +226,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (me.director) { $('subtitle').innerHTML = `สำหรับท่านผู้อำนวยการ — ดูอย่างเดียว · <a class="link-light" href="/director.html?key=${encodeURIComponent(DKEY)}">กลับหน้าภาพรวม</a>`; TAB = 'posted'; }
   $('btnNew').hidden = $('btnRaw').hidden = me.director;
   $('btnCfg').hidden = !me.admin;
+  $('btnReport').hidden = !(me.admin || me.reviewer || me.poster || me.director);
+  if (DKEY) $('btnReport').href = '/pr-report.html?key=' + encodeURIComponent(DKEY);
+  $('fCat').innerHTML = '<option value="">— เลือกประเภท —</option>' + (META.categories || []).map(c => `<option>${esc(c)}</option>`).join('');
   const roles = [me.reviewer && '<span class="badge text-bg-warning">ผู้ตรวจ</span>', me.poster && '<span class="badge text-bg-success">ผู้ลงเพจ</span>',
                  me.director && '<span class="badge text-bg-info">ผอ. ดูอย่างเดียว</span>'].filter(Boolean);
   const revNames = META.reviewers.map(r => r.full_name || r.username).join(', ');
@@ -257,7 +265,7 @@ async function loadList() {
     ${p.images.length ? `<img class="th" loading="lazy" src="${imgUrl(p.images[0])}" alt="">` : '<div class="th"></div>'}
     <div class="bd">
       <div class="t">${p.urgent ? '🔥 ' : ''}${esc(p.title)}</div>
-      <div class="s"><span class="badge ${p.status}">${esc(p.status_th)}</span>
+      <div class="s"><span class="badge ${p.status}">${esc(p.status_th)}</span>${p.category ? ` <span class="badge text-bg-light border">${esc(p.category)}</span>` : ''}
         ${p.version > 1 ? `<span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>` : ''}
         ${p.images.length} ภาพ · ${esc(who(p.owner_name))}${p.event_date ? ` · งานวันที่ ${dTh(p.event_date)}` : ''}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</div>
       ${p.status === 'revise' && p.review_note ? `<div class="s text-danger">รอง: ${esc(p.review_note.slice(0, 120))}</div>` : ''}
@@ -277,7 +285,7 @@ function renderDetail() {
   const p = CUR, me = META.me, cur = p.versions[String(p.version)] || [];
   $('dTitle').innerHTML = `${p.urgent ? '🔥 ' : ''}${esc(p.title)}`;
   let h = `<div class="mb-2"><span class="badge ${p.status} fs-6">${esc(p.status_th)}</span>
-    <span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>
+    <span class="badge text-bg-light border">ฉบับที่ ${p.version}</span>${p.category ? ` <span class="badge text-bg-light border">${esc(p.category)}</span>` : ''}
     <span class="small text-muted ms-1">ส่งโดย ${esc(who(p.owner_name))}${p.editor_name ? ` · ทำข่าวโดย ${esc(who(p.editor_name))}` : ''}${p.want_date ? ` · อยากลง ${dTh(p.want_date)}` : ''}</span></div>`;
   if (p.event_date || p.place || p.detail)
     h += `<div class="info mb-3"><b>📷 ข้อมูลจากผู้ส่ง</b>${p.event_date ? `\nวันที่จัดงาน: ${dTh(p.event_date)}` : ''}${p.place ? `\nสถานที่: ${esc(p.place)}` : ''}${p.detail ? `\n${esc(p.detail)}` : ''}</div>`;
@@ -482,6 +490,7 @@ function openForm(p, mode) {
   $('rawWrap').hidden = !raw; $('capWrap').hidden = raw; $('wantWrap').hidden = raw;
   $('keepHint').hidden = !old.length; $('fNoteWrap').hidden = mode !== 'edit'; $('fNote').value = '';
   $('fName').value = p ? p.title : '';
+  $('fCat').value = p && p.category ? p.category : (mode === 'new' ? '' : '');
   let cap = p ? p.caption : '';
   if (mode === 'compose' && !cap)                       // ร่างแคปชันจากข้อมูลที่ครูส่งมา ให้ผู้รับผิดชอบเกลาต่อ
     cap = [p.detail, p.place && `📍 ${p.place}`, p.event_date && `🗓️ ${formatThaiDateFull ? formatThaiDateFull(p.event_date) : dTh(p.event_date)}`,
@@ -568,12 +577,13 @@ async function sendForm() {
   const title = $('fName').value.trim(), raw = FORM.mode === 'raw';
   if (!title) { $('fName').focus(); return showToast(raw ? 'ใส่ชื่องานก่อน' : 'ใส่ชื่อเรื่องก่อน', 'warning'); }
   if (raw && !$('fSender').value) { $('fSender').focus(); return showToast('เลือกชื่อผู้ส่งก่อน', 'warning'); }
+  if (!$('fCat').value) { $('fCat').focus(); return showToast('เลือกประเภทข่าวก่อน', 'warning'); }
   const keepIds = FORM.oldImgs.filter(i => FORM.keep.has(i.id)).map(i => i.id);
   const total = FORM.files.length + keepIds.length;
   if (!total) return showToast('แนบภาพอย่างน้อย 1 ภาพ', 'warning');
   if (total > 30) return showToast('ภาพได้ไม่เกิน 30 ภาพ', 'warning');
   const fd = new FormData();
-  fd.append('title', title); fd.append('urgent', $('fUrgent').checked ? '1' : '0');
+  fd.append('title', title); fd.append('urgent', $('fUrgent').checked ? '1' : '0'); fd.append('category', $('fCat').value);
   if (raw) {
     fd.append('sender', $('fSender').value); fd.append('event_date', $('fEvDate').value);
     fd.append('place', $('fPlace').value); fd.append('detail', $('fDetail').value);
