@@ -1,12 +1,13 @@
 """
 บันทึกหลังสอน (ตามตารางสอน) — ครูกรอกตามวัน-คาบที่สอนจริง พิมพ์ได้ · ฝ่ายวิชาการดูสรุป รับทราบรายสัปดาห์ และพิมพ์ใบสรุป
 
-แบบบันทึก = แบบท้ายแผนการจัดการเรียนรู้ของโรงเรียน
-  หน่วย / แผนที่ / เรื่องที่สอน
-  1. ผลการสอน            สอนได้ตามแผน / สอนไม่ได้ตามแผน เนื่องจาก … / ไม่มีการเรียนการสอน (สอบ กิจกรรม ฯลฯ) เนื่องจาก …
-  2. ผลการจัดการเรียนรู้   K P A — ข้อความ + จำนวนผู้ผ่านเกณฑ์ (ร้อยละคิดจากจำนวนนักเรียน)
-  3. ปัญหาและอุปสรรค      ติ๊ก 3 ข้อของแบบฟอร์ม + อื่น ๆ
-  4. ข้อเสนอแนะ/แนวทางแก้ไข ควรนำแผนไปปรับปรุง เรื่อง … / แนวทางแก้ไขนักเรียนที่ไม่ผ่าน … / ไม่มีข้อเสนอแนะ
+แบบบันทึก = "แบบบันทึกหลังการจัดการเรียนรู้ตาม 8 ตัวชี้วัด" (แบบ ว PA ของโรงเรียน ธ.ค. 2569 — ใช้กับทุกบันทึก รวมของเดิม)
+  หน่วย / แผนที่ / เรื่อง · วันที่ คาบ · จำนวนผู้เรียนทั้งหมด / ที่เข้าเรียน
+  ผลการจัดการเรียนรู้     ตาราง K P A: จุดประสงค์ (k_text…) · ผ่าน/ไม่ผ่าน (คน, ร้อยละจากจำนวนทั้งหมด) · หลักฐาน/เครื่องมือ (k_evid…)
+  สรุปผลการเรียนรู้โดยรวม  บรรลุ (achieved) / ยังไม่บรรลุ + สาเหตุ (not_achieved) / ต้องดูแลเป็นพิเศษ (special)
+  8 ตัวชี้วัด            ind = {"1": {"r": ผลการเรียนรู้, "p": ปัญหาและอุปสรรค, "s": แนวทางแก้ไข}, …} ไม่บังคับ (ว่าง = พิมพ์ "–")
+  ผลการสอน (taught/reason) ยังเก็บไว้ใช้คาบสอบ/กิจกรรม — พิมพ์เป็นหมายเหตุเมื่อไม่ได้สอนตามแผน
+  คอลัมน์ของแบบเดิม (problems / problem_other / improve / remedy) ยังอยู่ในฐานข้อมูล แต่ไม่ใช้แล้ว
 
 "ครั้งที่สอน" (session) คิดจากตารางสอนของภาคเรียน ด้วยกติกาเดียวกับหน้าสอนแทน
   • เฉพาะรายวิชา (kind='subject' และมีรหัสวิชา) — ไม่รวมชุมนุม ลูกเสือ แนะแนว PLC ประชุม
@@ -93,7 +94,19 @@ CREATE TABLE IF NOT EXISTS tl_picks (
 );
 """
 
-PROBLEMS = [                                     # ข้อ 3 ของแบบฟอร์ม (ลำดับตามแบบ)
+INDICATORS = [                                   # 8 ตัวชี้วัด ด้านการจัดการเรียนรู้ (ลำดับตามแบบ)
+    'ผู้เรียนสามารถเข้าถึงสิ่งที่เรียนและเข้าใจบทเรียน',
+    'ผู้เรียนสามารถเชื่อมโยงความรู้หรือประสบการณ์เดิมกับการเรียนรู้ใหม่',
+    'ผู้เรียนได้สร้างความรู้เองหรือได้สร้างประสบการณ์ใหม่จากการเรียนรู้',
+    'ผู้เรียนได้รับการกระตุ้นและเกิดแรงจูงใจในการเรียนรู้',
+    'ผู้เรียนได้รับการพัฒนาทักษะความเชี่ยวชาญจากการเรียนรู้',
+    'ผู้เรียนได้รับข้อมูลสะท้อนกลับเพื่อปรับปรุงการเรียนรู้',
+    'ผู้เรียนได้รับการพัฒนาการเรียนรู้ในบรรยากาศชั้นเรียนที่เหมาะสม',
+    'ผู้เรียนสามารถกำกับการเรียนรู้และมีการเรียนรู้แบบนำตนเอง',
+]
+IND_PARTS = ('r', 'p', 's')                       # ผลการเรียนรู้ / ปัญหาและอุปสรรค / แนวทางแก้ไข
+
+PROBLEMS = [                                     # ข้อ 3 ของแบบเดิม (ก่อน ธ.ค. 2569) — ไม่ใช้แล้ว
     ('time', 'กิจกรรมการจัดการเรียนรู้ ไม่เหมาะสมกับเวลา'),
     ('late', 'มีนักเรียนทำใบงาน/ใบกิจกรรมไม่ทันตามกำหนดเวลา'),
     ('inattentive', 'มีนักเรียนที่ไม่สนใจเรียน'),
@@ -102,7 +115,25 @@ PROBLEM_KEYS = [k for k, _ in PROBLEMS]
 TAUGHT = ('plan', 'not', 'none')
 KIND_LABEL = {'own': '', 'sub': 'สอนแทน', 'swap': 'แลกคาบ'}
 TEXT_FIELDS = (('unit', 150), ('plan_no', 20), ('topic', 300), ('reason', 500), ('k_text', 600), ('p_text', 600),
-               ('a_text', 600), ('problem_other', 600), ('improve', 600), ('remedy', 600))
+               ('a_text', 600), ('k_evid', 300), ('p_evid', 300), ('a_evid', 300), ('achieved', 800),
+               ('not_achieved', 800), ('special', 800))
+NEW_COLS = (('k_evid', "TEXT DEFAULT ''"), ('p_evid', "TEXT DEFAULT ''"), ('a_evid', "TEXT DEFAULT ''"),
+            ('achieved', "TEXT DEFAULT ''"), ('not_achieved', "TEXT DEFAULT ''"), ('special', "TEXT DEFAULT ''"),
+            ('ind', "TEXT DEFAULT '{}'"))
+
+
+def clean_ind(raw):
+    """{"1": {"r","p","s"}} → เก็บเฉพาะข้อความที่มี (ตัวชี้วัด 1–8, ช่องละ ≤ 800 ตัวอักษร)"""
+    out = {}
+    if isinstance(raw, dict):
+        for i in range(1, len(INDICATORS) + 1):
+            v = raw.get(str(i)) or {}
+            if isinstance(v, dict):
+                d = {k: str(v.get(k) or '').strip()[:800] for k in IND_PARTS}
+                d = {k: t for k, t in d.items() if t}
+                if d:
+                    out[str(i)] = d
+    return out
 DAY = datetime.timedelta(days=1)
 
 
@@ -233,9 +264,9 @@ def log_dict(r, full=True):
              reason=r['reason'], updated_at=r['updated_at'], created_at=r['created_at'])
     if full:
         for k in ('term', 'code', 'title', 'class_label', 'unit', 'plan_no', 'total', 'present', 'k_text', 'k_pass',
-                  'p_text', 'p_pass', 'a_text', 'a_pass', 'problem_other', 'improve', 'remedy'):
+                  'p_text', 'p_pass', 'a_text', 'a_pass', 'k_evid', 'p_evid', 'a_evid', 'achieved', 'not_achieved', 'special'):
             d[k] = r[k]
-        d['problems'] = jl(r['problems'], [])
+        d['ind'] = jl(r['ind'], {})
     return d
 
 
@@ -244,6 +275,10 @@ def init(app, get_db, login_required, current_user, get_settings):
 
     with get_db() as con:
         con.executescript(SCHEMA)
+        have = {r[1] for r in con.execute('PRAGMA table_info(tl_logs)')}
+        for c, t in NEW_COLS:                                   # แบบ 8 ตัวชี้วัด (ธ.ค. 2569)
+            if c not in have:
+                con.execute(f'ALTER TABLE tl_logs ADD COLUMN {c} {t}')
 
     def bad(msg, code=400):
         return jsonify(success=False, message=msg), code
@@ -481,7 +516,7 @@ def init(app, get_db, login_required, current_user, get_settings):
                     'SELECT id, name FROM tt_teachers WHERE active=1 ORDER BY sort_order, id') if r['id'] in used]
         return jsonify(me=me, term=dict(name=name, start=f, end=e), terms=terms, today=today(),
                        weeks=term_weeks(f, e) if f else [], teachers=teachers, school=s.get('school_name') or '',
-                       problems=PROBLEMS)
+                       indicators=INDICATORS)
 
     # ── รายการของครู 1 คน: ทั้งภาคเรียน (สถิติ + คาบค้าง) และสัปดาห์ที่เลือก ─────
     @app.get('/api/tl/week')
@@ -603,16 +638,17 @@ def init(app, get_db, login_required, current_user, get_settings):
                 kpa = [num(f, total) for f in ('k_pass', 'p_pass', 'a_pass')]
             except (TypeError, ValueError):
                 return bad('จำนวนนักเรียนไม่ถูกต้อง (จำนวนมาเรียน/ผ่านเกณฑ์ ต้องไม่เกินจำนวนนักเรียน)')
+            ind = clean_ind(b.get('ind'))
             if taught == 'none':
                 kpa = [None, None, None]
-                for f in ('k_text', 'p_text', 'a_text'):
+                for f in ('k_text', 'p_text', 'a_text', 'k_evid', 'p_evid', 'a_evid', 'achieved', 'not_achieved', 'special'):
                     v[f] = ''
-            probs = [p for p in PROBLEM_KEYS if p in (b.get('problems') or [])]
+                ind = {}
             log = find_log(logs_between(con, k[0], k[0]), x)
             vals = dict(v, term=x['term'], period_to=x['pt'], teacher_id=tid, teacher_name=me['name'],
                         kind=x['kind'] if x['kind'] in KIND_LABEL else 'own', code=x['code'], title=x['title'],
                         class_label=x['class_label'], taught=taught, total=total, present=present, k_pass=kpa[0],
-                        p_pass=kpa[1], a_pass=kpa[2], problems=json.dumps(probs), updated_at=now())
+                        p_pass=kpa[1], a_pass=kpa[2], ind=json.dumps(ind, ensure_ascii=False), updated_at=now())
             if log:
                 con.execute(f"UPDATE tl_logs SET period_from=?, {', '.join(c + '=?' for c in vals)} WHERE id=?",
                             [x['pf']] + list(vals.values()) + [log['id']])
@@ -687,7 +723,7 @@ def init(app, get_db, login_required, current_user, get_settings):
                        teacher=dict(id=tid, name=tname['name'] if tname else '',       # full = ชื่อพร้อมคำนำหน้า (จากบัญชีที่ผูกไว้)
                                     full=tfull),
                        items=items, ack=ack, signers=sg,
-                       problems=PROBLEMS, today=t)
+                       indicators=INDICATORS, today=t)
 
     # ── ฝ่ายวิชาการ: สรุป ───────────────────────────────────
     @app.get('/api/tl/summary')
@@ -712,8 +748,9 @@ def init(app, get_db, login_required, current_user, get_settings):
             logs = logs_between(con, d1, d2) if d1 <= d2 else {}
             acks = acks_of(con)
             picks = picks_of(con, name)
-            prob = {k: 0 for k in PROBLEM_KEYS}
-            others, notplan, improves = [], [], []
+            prob = [0] * len(INDICATORS)                       # จำนวนบันทึกที่ระบุปัญหาในแต่ละตัวชี้วัด
+            others, notplan, improves = [], [], []            # ปัญหารายตัวชี้วัด / ไม่ได้สอนตามแผน / ผู้เรียนที่ต้องดูแลเป็นพิเศษ
+            kpa_sum = {k: [0, 0] for k in 'kpa'}              # ผ่าน / ทั้งหมด → ร้อยละผ่านรวม
             seen = set()
             for x in ses:
                 log = find_log(logs, x)
@@ -738,15 +775,19 @@ def init(app, get_db, login_required, current_user, get_settings):
                     seen.add(log['id'])
                     base = dict(date=x['date'], period=x['period'], code=x['code'], class_label=x['class_label'],
                                 teacher=log['teacher_name'])
-                    for p in jl(log['problems'], []):
-                        if p in prob:
-                            prob[p] += 1
-                    if log['problem_other']:
-                        others.append(dict(base, text=log['problem_other']))
+                    for i, v in sorted(jl(log['ind'], {}).items(), key=lambda kv: int(kv[0]) if kv[0].isdigit() else 0):
+                        if v.get('p') and i.isdigit() and 1 <= int(i) <= len(INDICATORS):
+                            prob[int(i) - 1] += 1
+                            others.append(dict(base, ind=int(i), text=v['p'], fix=v.get('s', '')))
                     if log['taught'] != 'plan':
                         notplan.append(dict(base, taught=log['taught'], text=log['reason']))
-                    if log['improve']:
-                        improves.append(dict(base, text=log['improve']))
+                    if log['special'] or log['not_achieved']:
+                        improves.append(dict(base, text=log['special'], not_achieved=log['not_achieved']))
+                    if log['total'] and log['taught'] != 'none':
+                        for k in 'kpa':
+                            if log[k + '_pass'] is not None:
+                                kpa_sum[k][0] += log[k + '_pass']
+                                kpa_sum[k][1] += log['total']
             rows = []
             for tt in teachers.values():
                 if not tt['should'] and not (tt['active'] and tt['off']):      # ครูที่ย้ายออกแล้ว/ไม่มีคาบในช่วงนี้ ไม่แสดง
@@ -764,7 +805,8 @@ def init(app, get_db, login_required, current_user, get_settings):
                        school=s.get('school_name') or '', logo=s.get('school_logo') or '', today=t,
                        totals=dict(should=should, done=done, pending=should - done, percent=pct(done, should),
                                    logs=len(seen), teachers=len(rows), complete=sum(1 for r in rows if r['should'] and not r['pending'])),
-                       problems=[dict(key=k, label=lb, count=prob[k]) for k, lb in PROBLEMS],
+                       problems=[dict(key=str(i + 1), label=f'ตัวชี้วัดที่ {i + 1} {lb}', count=prob[i]) for i, lb in enumerate(INDICATORS)],
+                       kpa={k: pct(a, b) for k, (a, b) in kpa_sum.items()},
                        others=others[-80:], notplan=notplan[-80:], improves=improves[-80:])
 
     # ── รายวิชาที่ครูเลือกบันทึก (วิชาที่จัดทำแผน) ───────────────────

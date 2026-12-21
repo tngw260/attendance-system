@@ -42,6 +42,18 @@
     .rec .k { padding-left: 7mm; font-weight: 700; }
     .rec .kt { padding-left: 7mm; text-align: justify; }
     .rec .dot { border-bottom: 1pt dotted #000; min-height: 1.25em; }
+    .rec .meta2 { line-height: 1.35; margin-bottom: 1.5mm; }
+    .rec .meta2 .f { border-bottom: 1pt dotted #000; padding: 0 1.5mm; }
+    .rec table.g { margin-top: 1mm; }
+    .rec table.g td, .rec table.g th { font-size: 14pt; }
+    .rec .note { padding-left: 7mm; }
+    .rec .it { padding-left: 7mm; text-indent: 0; }
+    .rec .it .t { font-weight: 700; }
+    .rec .ih { font-weight: 700; margin-top: 2mm; break-after: avoid; }
+    .rec .ip { padding-left: 7mm; }
+    .rec .ip .t { font-weight: 700; }
+    .rec .ip .v { display: block; padding-left: 5mm; text-align: justify; }
+    .rec .ind1 { break-inside: avoid; }
     .paper .cb { display: inline-block; width: 3.8mm; height: 3.8mm; border: .9pt solid #000; margin-right: 2mm; vertical-align: -0.5mm;
                  text-align: center; text-indent: 0; line-height: 3.4mm; font-size: 13pt; font-weight: 700; }
     /* ช่องลงนาม: ชื่อในวงเล็บและตำแหน่งอยู่กึ่งกลางใต้เส้นจุดพอดี (ไม่นับคำต่อท้าย เช่น "ผู้บันทึก") */
@@ -135,46 +147,49 @@ function nameBox() {
 const sig = (suffix, name, pos) => `<div class="sgg"><span>ลงชื่อ</span><span class="ln">${dots(120)}</span><span>${suffix}</span>
   <span class="c">(${name ? esc(name) : dots(45)})</span>${pos ? `<span class="c">${esc(pos)}</span>` : ''}</div>`;
 
-// ── บันทึกหลังสอน 1 คาบ (ตามแบบฟอร์มบันทึกหลังสอนของโรงเรียน) ──
-function kpa(L, k, name, defText) {
-  if (!L) return `<p class="k">${name}</p><p class="kt">นักเรียน${dots(110)} ผ่านเกณฑ์การประเมิน จำนวน${dots(9)}คน คิดเป็น ร้อยละ${dots(8)}</p>`;
-  const n = L[k + '_pass'];
-  let text = (L[k + '_text'] || defText).trim();
-  if (!text.startsWith('นักเรียน')) text = 'นักเรียน' + text;
-  return `<p class="k">${name}</p><p class="kt">${br(text)} ผ่านเกณฑ์การประเมิน จำนวน ${n ?? dots(9)} คน คิดเป็น ร้อยละ ${n != null && L.total ? pct(n, L.total) : dots(8)}</p>`;
-}
+// ── บันทึกหลังสอน 1 คาบ = "แบบบันทึกหลังการจัดการเรียนรู้ตาม 8 ตัวชี้วัด" (แบบ ว PA ของโรงเรียน) ──
+const fld = (v, n) => v != null && v !== '' ? `<span class="f">${esc(v)}</span>` : dots(n);
+const IND_PART = [['r', '1. ผลการเรียนรู้'], ['p', '2. ปัญหาและอุปสรรค'], ['s', '3. แนวทางแก้ไข']];
 
 function record(it) {
-  const s = it.session, L = it.log, none = L && L.taught === 'none';
-  const probs = L ? L.problems || [] : [];
-  const noSug = L && !L.improve && !L.remedy;
-  const topic = L && (L.unit || L.plan_no || L.topic)
-    ? [L.unit && `หน่วยการเรียนรู้ที่ ${esc(L.unit)}`, L.plan_no && `แผนการจัดการเรียนรู้ที่ ${esc(L.plan_no)}`, L.topic && `เรื่อง ${esc(L.topic)}`].filter(Boolean).join('  ')
-    : `หน่วยการเรียนรู้ที่${dots(12)} แผนการจัดการเรียนรู้ที่${dots(8)} เรื่อง${dots(50)}`;
-  const reason = L && L.taught !== 'plan' ? br((none ? 'ไม่มีการเรียนการสอน — ' : '') + L.reason) : '';
-  return `<div class="paper rec">
-    <h1>บันทึกหลังสอน</h1>
-    <div class="meta">
-      <p>รายวิชา ${esc(s.title)} (${esc(s.code)})  ชั้น ${esc(s.class_label)}  ภาคเรียนที่ ${esc(D.term)}</p>
-      <p>${DAYS_TH[dowOf(s.date)]}ที่ ${dLong(s.date)}  คาบที่ ${esc(s.period)} (${esc(s.time)} น.)${kindTag(s)}${L && L.total ? `  นักเรียน ${L.total} คน${L.present != null ? ` มาเรียน ${L.present} คน` : ''}` : ''}</p>
-      <p>${topic}</p>
+  const s = it.session, L = it.log, none = L && L.taught === 'none', blank = !L;
+  const total = L ? L.total : null, ind = (L && L.ind) || {};
+  const head = `
+    <h1>แบบบันทึกหลังการจัดการเรียนรู้ตาม 8 ตัวชี้วัด</h1>
+    <div class="meta2">
+      <p>รายวิชา ${esc(s.title)} (${esc(s.code)})  ชั้น ${esc(s.class_label)}  ภาคเรียนที่ ${esc(D.term)}${kindTag(s)}</p>
+      <p>หน่วยการเรียนรู้ที่ ${fld(L?.unit, 8)}  แผนการจัดการเรียนรู้ที่ ${fld(L?.plan_no, 8)}  เรื่อง ${fld(L?.topic, 50)}</p>
+      <p>วัน เดือน ปี ${DAYS_TH[dowOf(s.date)]}ที่ ${dLong(s.date)}  คาบเรียนที่สอน ${esc(s.period)} (${esc(s.time)} น.)</p>
+      <p>จำนวนผู้เรียนทั้งหมด ${fld(total, 10)} คน  จำนวนผู้เรียนที่เข้าเรียน ${fld(L?.present, 10)} คน</p>
     </div>
-    <p class="h">1. ผลการสอน</p>
-    <p class="i1h">${cb(L && L.taught === 'plan')}สอนได้ตามแผนการจัดการเรียนรู้</p>
-    <p class="i1h">${cb(L && L.taught !== 'plan')}สอนไม่ได้ตามแผนการจัดการเรียนรู้  เนื่องจาก ${reason || dots(75)}</p>
-    ${reason ? '' : '<p class="dot"></p>'}
-    <p class="h">2. ผลการจัดการเรียนรู้</p>
-    ${none ? '<p class="kt">– ไม่มีการเรียนการสอน –</p>' : `
-    ${kpa(L, 'k', 'ด้านความรู้ (K)', `มีความรู้ความเข้าใจเรื่อง ${L?.topic || ''}`)}
-    ${kpa(L, 'p', 'ด้านทักษะกระบวนการ (P)', `มีทักษะกระบวนการในเรื่อง ${L?.topic || ''}`)}
-    ${kpa(L, 'a', 'ด้านคุณลักษณะอันพึงประสงค์ (A)', 'มีคุณลักษณะอันพึงประสงค์ตามจุดประสงค์การเรียนรู้')}`}
-    <p class="h">3. ปัญหาและอุปสรรค</p>
-    ${D.problems.map(([k, v]) => `<p class="i1h">${cb(probs.includes(k))}${esc(v)}</p>`).join('')}
-    <p class="i1h">${cb(L && !!L.problem_other)}อื่น ๆ ${L && L.problem_other ? br(L.problem_other) : dots(100)}</p>
-    <p class="h">4. ข้อเสนอแนะ/แนวทางแก้ไข</p>
-    <p class="i1h">${cb(L && !!L.improve)}ควรปรับแผน  เรื่อง  ${L && L.improve ? br(L.improve) : dots(90)}</p>
-    <p class="i1h">${cb(L && !!L.remedy)}แนวทางแก้ไขนักเรียนที่ไม่ผ่านการประเมิน ${L && L.remedy ? br(L.remedy) : dots(60)}</p>
-    <p class="i1h">${cb(noSug)}ไม่มีข้อเสนอแนะ</p>
+    ${L && L.taught !== 'plan' ? `<p class="note"><b>หมายเหตุ</b> ${none ? 'ไม่มีการเรียนการสอน' : 'สอนไม่ได้ตามแผนการจัดการเรียนรู้'} เนื่องจาก ${br(L.reason)}</p>` : ''}`;
+  if (none) return `<div class="paper rec">${head}${sig('ผู้บันทึก', NAME, 'ครูผู้สอน')}</div>`;
+  const row = (k, name) => {
+    const n = L ? L[k + '_pass'] : null, bad = n != null && total ? total - n : null;
+    return `<tr><td><b>${name}</b>${L && L[k + '_text'] ? ' ' + br(L[k + '_text']) : ''}</td>
+      <td class="c">${n ?? ''}</td><td class="c">${n != null && total ? pct(n, total) : ''}</td>
+      <td class="c">${bad ?? ''}</td><td class="c">${bad != null ? pct(bad, total) : ''}</td><td>${L ? br(L[k + '_evid'] || '') : ''}</td></tr>`;
+  };
+  const line = (label, v, n) => `<p class="it">${label} : ${v ? br(v) : blank ? dots(n) : '–'}</p>`;
+  const indBlock = (name, i) => {
+    const v = ind[i] || {};
+    return `<div class="ind1"><p class="ih">ตัวชี้วัดที่ ${i} ${esc(name)}</p>
+      ${IND_PART.map(([x, t]) => v[x] ? `<p class="ip"><span class="t">${t}</span><span class="v">${br(v[x])}</span></p>`
+        : blank ? `<p class="ip"><span class="t">${t}</span><span class="v"><span class="dot" style="display:block"></span><span class="dot" style="display:block"></span></span></p>`
+        : `<p class="ip"><span class="t">${t}</span> –</p>`).join('')}</div>`;
+  };
+  return `<div class="paper rec">${head}
+    <p class="h">ผลการจัดการเรียนรู้</p>
+    <p class="note">บันทึกผลตามจุดประสงค์การเรียนรู้แต่ละข้อ พร้อมระบุหลักฐานที่ใช้ประเมิน</p>
+    <table class="g"><colgroup><col><col style="width:17mm"><col style="width:15mm"><col style="width:17mm"><col style="width:15mm"><col style="width:36mm"></colgroup>
+      <thead><tr><th>จุดประสงค์การเรียนรู้</th><th>ผู้เรียนที่ผ่าน (คน)</th><th>ร้อยละ</th><th>ผู้เรียนที่ไม่ผ่าน (คน)</th><th>ร้อยละ</th><th>หลักฐาน / เครื่องมือที่ใช้ประเมิน</th></tr></thead>
+      <tbody>${row('k', 'K')}${row('p', 'P')}${row('a', 'A')}</tbody></table>
+    <p class="h">สรุปผลการเรียนรู้โดยรวม</p>
+    ${line('ผู้เรียนที่บรรลุตามจุดประสงค์', L?.achieved, 70)}
+    ${line('ผู้เรียนที่ยังไม่บรรลุตามจุดประสงค์ (ระบุจำนวนและสาเหตุเบื้องต้น)', L?.not_achieved, 40)}
+    ${line('ผู้เรียนที่ต้องได้รับการดูแลเป็นพิเศษ (เรียนรู้ช้า, เก่ง, มีความต้องการพิเศษ)', L?.special, 40)}
+    <p class="h">บันทึกผลการจัดการเรียนรู้ตาม 8 ตัวชี้วัด ด้านการจัดการเรียนรู้</p>
+    ${D.indicators.map((n, j) => indBlock(n, j + 1)).join('')}
     ${sig('ผู้บันทึก', NAME, 'ครูผู้สอน')}
   </div>`;
 }
@@ -189,7 +204,7 @@ function weekTable() {
     if (L.taught === 'none') return ['ไม่มีการเรียนการสอน<br>' + br(L.reason), '–'];
     const res = L.taught === 'plan' ? 'สอนได้ตามแผน' : 'สอนไม่ได้ตามแผน เนื่องจาก ' + br(L.reason);
     const kpa = ['k', 'p', 'a'].map(k => L[k + '_pass'] != null ? `${k.toUpperCase()} ผ่าน ${L[k + '_pass']} คน${L.total ? ` (${pct(L[k + '_pass'], L.total)}%)` : ''}` : '').filter(Boolean);
-    return [res, (L.total ? `นักเรียน ${L.total} คน${L.present != null ? ` มา ${L.present}` : ''}<br>` : '') + (kpa.join('<br>') || '–')];
+    return [res, (L.total ? `นักเรียน ${L.total} คน${L.present != null ? ` เข้าเรียน ${L.present}` : ''}<br>` : '') + (kpa.join('<br>') || '–')];
   };
   const rows = D.items.map(it => {
     const s = it.session, L = it.log;
@@ -197,17 +212,19 @@ function weekTable() {
     const subj = `${esc(s.code)}<br>${esc(s.class_label)}${kindTag(s)}`;
     if (!L) return `<tr><td class="c">${day}</td><td class="c">${per}</td><td>${subj}</td><td colspan="5" class="c muted">${it.state === 'future' ? 'ยังไม่ถึงวันสอน' : 'ยังไม่ได้บันทึก'}</td></tr>`;
     const [res, kpa] = cell(L);
-    const probs = D.problems.filter(([k]) => (L.problems || []).includes(k)).map(([, v]) => '• ' + esc(v));
-    if (L.problem_other) probs.push('• ' + br(L.problem_other));
-    const sug = [L.improve && 'ควรปรับแผน: ' + br(L.improve), L.remedy && 'นักเรียนที่ไม่ผ่าน: ' + br(L.remedy)].filter(Boolean);
+    const ind = Object.entries(L.ind || {}).sort((a, b) => a[0] - b[0]);
+    const probs = ind.filter(([, v]) => v.p).map(([i, v]) => `• ตช.${i} ${br(v.p)}`);
+    const sug = ind.filter(([, v]) => v.s).map(([i, v]) => `• ตช.${i} ${br(v.s)}`);
+    if (L.not_achieved) probs.push('• ยังไม่บรรลุ: ' + br(L.not_achieved));
+    if (L.special) sug.push('• ดูแลพิเศษ: ' + br(L.special));
     return `<tr><td class="c">${day}</td><td class="c">${per}</td><td>${subj}</td>
       <td>${[L.unit && 'หน่วยที่ ' + esc(L.unit), L.plan_no && 'แผนที่ ' + esc(L.plan_no)].filter(Boolean).join(' ')}${L.unit || L.plan_no ? '<br>' : ''}${esc(L.topic)}</td>
-      <td>${res}</td><td>${kpa}</td><td>${probs.join('<br>') || 'ไม่มี'}</td><td>${sug.join('<br>') || 'ไม่มีข้อเสนอแนะ'}</td></tr>`;
+      <td>${res}</td><td>${kpa}</td><td>${probs.join('<br>') || 'ไม่มี'}</td><td>${sug.join('<br>') || '–'}</td></tr>`;
   }).join('');
   return `<table class="g"><colgroup><col style="width:19mm"><col style="width:20mm"><col style="width:25mm"><col style="width:48mm">
       <col style="width:36mm"><col style="width:36mm"><col><col style="width:46mm"></colgroup>
     <thead><tr><th>วัน/วันที่</th><th>คาบ</th><th>วิชา/ชั้น</th><th>หน่วย / แผน / เรื่องที่สอน</th><th>ผลการสอน</th><th>ผลการจัดการเรียนรู้</th>
-      <th>ปัญหาและอุปสรรค</th><th>ข้อเสนอแนะ/แนวทางแก้ไข</th></tr></thead>
+      <th>ปัญหาและอุปสรรค (8 ตัวชี้วัด)</th><th>แนวทางแก้ไข</th></tr></thead>
     <tbody>${rows || '<tr><td colspan="8" class="c">สัปดาห์นี้ไม่มีคาบที่ต้องบันทึก</td></tr>'}</tbody></table>`;
 }
 
@@ -217,9 +234,9 @@ function renderWeek() {
   document.title = `บันทึกหลังสอน สัปดาห์ที่ ${w.no} ${kru(D.teacher.name)}`;
   const q = new URLSearchParams(P); table ? q.delete('table') : q.set('table', '1');
   document.getElementById('modeBtns').innerHTML = nameBox() +
-    `<a class="btn btn-outline-secondary btn-sm" href="?${q}">${table ? 'แบบฟอร์มรายคาบ (คาบละหน้า)' : 'ตารางสรุปรายสัปดาห์ (แนวนอน)'}</a>`;
+    `<a class="btn btn-outline-secondary btn-sm" href="?${q}">${table ? 'แบบ 8 ตัวชี้วัด รายคาบ' : 'ตารางสรุปรายสัปดาห์ (แนวนอน)'}</a>`;
   const list = D.items.filter(i => i.state !== 'future');
-  document.getElementById('hint').textContent = table ? 'A4 แนวนอน' : `A4 แนวตั้ง คาบละ 1 หน้า · ${list.length} หน้า`;
+  document.getElementById('hint').textContent = table ? 'A4 แนวนอน' : `A4 แนวตั้ง · ${list.length} คาบ (แต่ละคาบขึ้นหน้าใหม่)`;
   if (!table) return list.map(record).join('') || '<div class="paper"><p class="sub">สัปดาห์นี้ไม่มีคาบที่ต้องบันทึก</p></div>';
   const range = `${dLong(w.start)} – ${dLong(addDays(w.start, 4))}`;
   return `<div class="paper land">${logo()}<h1>บันทึกหลังสอน ประจำสัปดาห์ที่ ${w.no}</h1>
@@ -238,7 +255,7 @@ function renderLesson() {
   const list = (all ? D.items : D.items.filter(i => i.log)).filter(i => i.state !== 'future');
   document.getElementById('modeBtns').innerHTML = nameBox() +
     `<a class="btn btn-outline-secondary btn-sm" href="?${q}">${all ? 'เฉพาะคาบที่บันทึกแล้ว' : 'รวมคาบที่ยังไม่บันทึก (ฟอร์มเปล่า)'}</a>`;
-  document.getElementById('hint').textContent = `A4 แนวตั้ง คาบละ 1 หน้า · ${list.length} หน้า`;
+  document.getElementById('hint').textContent = `A4 แนวตั้ง · ${list.length} คาบ (แต่ละคาบขึ้นหน้าใหม่)`;
   return list.map(record).join('') || '<div class="paper"><p class="sub">ยังไม่มีบันทึก</p></div>';
 }
 
@@ -252,7 +269,8 @@ function renderSummary() {
   const top = [...D.problems].sort((a, b) => b.count - a.count)[0];
   const auto = `กลุ่มบริหารงานวิชาการได้ติดตามการบันทึกหลังสอนของครูผู้สอน จำนวน ${T.teachers} คน ระหว่างวันที่ ${dLong(D.start)} – ${dLong(D.end)} `
     + `พบว่าครูบันทึกหลังสอนแล้ว ${T.done} ครั้ง จากที่ต้องบันทึก ${T.should} ครั้ง คิดเป็นร้อยละ ${T.percent ?? 0} ครูที่บันทึกครบ ${T.complete} คน`
-    + (top && top.count ? ` ปัญหาที่พบมากที่สุดคือ ${top.label}` : '')
+    + (D.kpa && D.kpa.k != null ? ` ผู้เรียนผ่านจุดประสงค์ด้านความรู้ ร้อยละ ${D.kpa.k} ด้านทักษะกระบวนการ ร้อยละ ${D.kpa.p ?? '–'} ด้านคุณลักษณะ ร้อยละ ${D.kpa.a ?? '–'}` : '')
+    + (top && top.count ? ` ตัวชี้วัดที่ครูระบุปัญหาและอุปสรรคมากที่สุดคือ ${top.label}` : '')
     + ` จึงเห็นควรให้ครูที่ยังบันทึกไม่ครบดำเนินการให้เป็นปัจจุบัน และนำข้อเสนอแนะไปปรับแผนการจัดการเรียนรู้`;
   const rows = D.teachers.map((t, i) => `<tr><td class="c">${i + 1}</td><td>${esc(t.name)}</td><td class="c">${t.should}</td><td class="c">${t.done}</td>
     <td class="c">${t.pending}</td><td class="c">${t.percent ?? '–'}</td><td class="c">${t.notplan || '–'}</td>
@@ -274,9 +292,10 @@ function renderSummary() {
         <th>วิชาการรับทราบ (สัปดาห์)</th></tr></thead>
       <tbody>${rows}<tr><td colspan="2" class="c b">รวม</td><td class="c b">${T.should}</td><td class="c b">${T.done}</td><td class="c b">${T.pending}</td>
         <td class="c b">${T.percent ?? '–'}</td><td colspan="2"></td></tr></tbody></table>
-    <p style="margin-top:3mm"><b>ปัญหาและอุปสรรคที่ครูบันทึก</b> (จาก ${T.logs} บันทึก)</p>
+    ${D.kpa ? `<p style="margin-top:3mm"><b>ผลการจัดการเรียนรู้</b> (จาก ${T.logs} บันทึก) ร้อยละผู้เรียนที่ผ่านจุดประสงค์ ด้านความรู้ (K) ${D.kpa.k ?? '–'} · ด้านทักษะกระบวนการ (P) ${D.kpa.p ?? '–'} · ด้านคุณลักษณะ (A) ${D.kpa.a ?? '–'}</p>` : ''}
+    <p style="margin-top:2mm"><b>จำนวนบันทึกที่ครูระบุปัญหาและอุปสรรค จำแนกตาม 8 ตัวชี้วัด</b></p>
     ${D.problems.map(p => `<p style="padding-left:7mm">• ${esc(p.label)} จำนวน ${p.count} ครั้ง</p>`).join('')}
-    <p style="padding-left:7mm">• ปัญหาอื่น ๆ ${D.others.length} รายการ · สอนไม่ได้ตามแผน/ไม่มีการเรียนการสอน ${D.notplan.length} ครั้ง · ข้อเสนอให้ปรับแผน ${D.improves.length} รายการ</p>
+    <p style="padding-left:7mm">• สอนไม่ได้ตามแผน/ไม่มีการเรียนการสอน ${D.notplan.length} ครั้ง · บันทึกผู้เรียนที่ยังไม่บรรลุ/ต้องดูแลเป็นพิเศษ ${D.improves.length} รายการ</p>
     <p class="muted" style="font-size:13pt">หมายเหตุ: นับเฉพาะรายวิชาที่ครูเลือกบันทึก (วิชาที่จัดทำแผน) และคาบที่ถึงวันสอนแล้ว ไม่นับวันหยุด คาบที่ครูลาโดยไม่มีผู้สอนแทน และคาบสอนแทน · คาบติดกันของวิชาเดียวกันนับเป็น 1 ครั้ง</p>
     <div class="rep"><p class="b">ความคิดเห็นของหัวหน้ากลุ่มบริหารงานวิชาการ (ผู้รายงาน)</p>
       <div class="txt" contenteditable="true" id="repTxt">${esc(store.get(k) || auto)}</div>

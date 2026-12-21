@@ -33,6 +33,17 @@
     .wk-nav .btn { flex: 0 0 auto; white-space: nowrap; }
     .kpa { border: 1px solid var(--border, #dfe9e2); border-radius: 12px; padding: .6rem .75rem; margin-bottom: .5rem; }
     .kpa .n { width: 5.2rem; }
+    .ind { border: 1px solid var(--border, #dfe9e2); border-radius: 12px; margin-bottom: .45rem; }
+    .ind > summary { padding: .5rem .75rem; cursor: pointer; font-weight: 600; list-style: none; display: flex; gap: .5rem; align-items: flex-start; }
+    .ind > summary::-webkit-details-marker { display: none; }
+    .ind > summary .no { flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--primary, #1a7a40); color: #fff;
+                         display: inline-flex; align-items: center; justify-content: center; font-size: .85rem; }
+    .ind > summary .cnt { margin-left: auto; flex: none; font-weight: 400; }
+    .ind[open] > summary { border-bottom: 1px dashed var(--border, #dfe9e2); }
+    .ind .body { padding: .5rem .75rem .65rem; }
+    .ind label { font-size: .85rem; margin: .35rem 0 .15rem; display: block; color: var(--text-muted, #6c757d); }
+    .tips { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .25rem; }
+    .tips .chip { font-size: .78rem; padding: .05rem .55rem; text-align: left; }
     .sec { font-weight: 700; margin: 1rem 0 .4rem; color: var(--primary-dark, #12532c); }
     .chip { border: 1px solid var(--border, #ced4da); background: var(--surface, #fff); color: inherit; border-radius: 99px;
             padding: .15rem .65rem; font-size: .84rem; }
@@ -223,6 +234,34 @@ const dRange = s => { const a = dShort(s), b = dShort(addDays(s, 4));           
 const dowOf = s => { const d = new Date(s + 'T00:00:00').getDay(); return d === 0 ? 7 : d; };
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return isoLocal(d); };
 const pctOf = (n, t) => t ? (n * 100 / t).toFixed(2) : '';
+// ข้อความสำเร็จรูปของ 8 ตัวชี้วัด — แตะเพื่อเติมต่อท้าย แล้วแก้ให้ตรงกับคาบนั้น (r ผลการเรียนรู้ · p ปัญหาและอุปสรรค · s แนวทางแก้ไข)
+const IND_TIPS = {
+  1: { r: ['นักเรียนส่วนใหญ่เข้าใจเนื้อหาและตอบคำถามระหว่างเรียนได้ถูกต้อง', 'นักเรียนเข้าถึงเนื้อหาผ่านสื่อ/ใบความรู้ที่ครูเตรียมไว้ได้ทุกคน', 'นักเรียนอธิบายสิ่งที่เรียนด้วยคำพูดของตนเองได้'],
+       p: ['นักเรียนบางคนยังไม่เข้าใจเนื้อหาบางส่วน', 'นักเรียนบางคนอ่านจับใจความได้ช้า', 'อุปกรณ์/อินเทอร์เน็ตไม่พร้อมสำหรับนักเรียนบางคน'],
+       s: ['อธิบายซ้ำด้วยตัวอย่างที่ใกล้ตัวและให้เพื่อนช่วยเพื่อน', 'จัดสื่อที่ง่ายขึ้นและสอนเสริมให้นักเรียนที่ยังไม่เข้าใจ', 'จัดนักเรียนเป็นคู่ให้ใช้อุปกรณ์ร่วมกัน'] },
+  2: { r: ['นักเรียนเชื่อมโยงความรู้เดิมกับเรื่องที่เรียนใหม่ได้จากการทบทวนต้นคาบ', 'นักเรียนยกตัวอย่างจากชีวิตประจำวันที่เกี่ยวข้องกับบทเรียนได้'],
+       p: ['นักเรียนบางคนจำพื้นฐานเดิมไม่ได้ จึงเชื่อมโยงกับเรื่องใหม่ได้ยาก', 'นักเรียนยังยกตัวอย่างจากประสบการณ์ของตนเองได้น้อย'],
+       s: ['ทบทวนความรู้เดิมด้วยคำถามหรือกิจกรรมสั้น ๆ ก่อนเริ่มเรื่องใหม่', 'ใช้สถานการณ์ใกล้ตัวนักเรียนเป็นตัวอย่างนำเข้าสู่บทเรียน'] },
+  3: { r: ['นักเรียนลงมือปฏิบัติและสรุปความรู้ได้ด้วยตนเอง', 'นักเรียนสร้างชิ้นงาน/ผลงานจากสิ่งที่เรียนได้', 'นักเรียนทำงานกลุ่มและร่วมกันหาคำตอบได้'],
+       p: ['นักเรียนบางคนรอคำตอบจากครูหรือเพื่อน ไม่ลงมือทำเอง', 'เวลาในการลงมือปฏิบัติไม่เพียงพอ'],
+       s: ['ใช้คำถามกระตุ้นให้นักเรียนคิดหาคำตอบเองก่อนเฉลย', 'แบ่งงานเป็นขั้นย่อยและกำหนดบทบาทในกลุ่มให้ชัดเจน', 'ปรับเวลาของแต่ละกิจกรรมให้เหมาะสม'] },
+  4: { r: ['นักเรียนสนใจและกระตือรือร้นในการทำกิจกรรม', 'นักเรียนมีส่วนร่วมในการตอบคำถามและแสดงความคิดเห็น', 'เกม/สื่อเทคโนโลยีช่วยกระตุ้นความสนใจของนักเรียนได้ดี'],
+       p: ['นักเรียนบางคนไม่สนใจเรียนหรือเล่นโทรศัพท์ระหว่างเรียน', 'ความสนใจของนักเรียนลดลงช่วงท้ายคาบ'],
+       s: ['สร้างข้อตกลงในชั้นเรียนและเสริมแรงทางบวก', 'เพิ่มกิจกรรมสั้น ๆ ที่ให้นักเรียนได้เคลื่อนไหวหรือแข่งขัน', 'มอบหมายบทบาทให้นักเรียนที่ไม่สนใจได้มีส่วนร่วม'] },
+  5: { r: ['นักเรียนฝึกปฏิบัติจนทำได้ตามเกณฑ์', 'นักเรียนใช้ทักษะที่เรียนแก้ปัญหาหรือทำงานที่ได้รับมอบหมายได้'],
+       p: ['นักเรียนบางคนยังปฏิบัติไม่คล่อง', 'เวลาฝึกปฏิบัติไม่เพียงพอ'],
+       s: ['ให้ฝึกปฏิบัติเพิ่มเติมและมีเพื่อนช่วยแนะนำ', 'มอบหมายแบบฝึกเพิ่มเติมนอกเวลาเรียน'] },
+  6: { r: ['ครูให้ข้อมูลย้อนกลับทันทีระหว่างทำกิจกรรม นักเรียนนำไปปรับแก้งานได้', 'นักเรียนได้ประเมินตนเองและเพื่อนตามเกณฑ์ที่กำหนด'],
+       p: ['ให้ข้อมูลย้อนกลับได้ไม่ทั่วถึงทุกคนเพราะเวลาจำกัด', 'นักเรียนบางคนไม่นำคำแนะนำไปปรับแก้งาน'],
+       s: ['ใช้เกณฑ์การประเมิน (rubric) ให้นักเรียนประเมินตนเองก่อนส่งงาน', 'คืนงานพร้อมคำแนะนำรายบุคคลและติดตามการแก้ไขในคาบถัดไป'] },
+  7: { r: ['บรรยากาศในชั้นเรียนเป็นกันเอง นักเรียนกล้าถามและแสดงความคิดเห็น', 'ห้องเรียนสะอาด เป็นระเบียบ เหมาะกับการเรียนรู้', 'นักเรียนช่วยเหลือกันและทำงานร่วมกันได้ดี'],
+       p: ['มีเสียงรบกวนจากภายนอก/ห้องเรียนร้อน', 'นักเรียนบางกลุ่มคุยกันระหว่างครูอธิบาย'],
+       s: ['จัดที่นั่งและข้อตกลงร่วมกันก่อนเริ่มกิจกรรม', 'ดึงความสนใจของนักเรียนก่อนเริ่มอธิบายทุกครั้ง'] },
+  8: { r: ['นักเรียนวางแผนและติดตามงานของตนเองได้', 'นักเรียนค้นคว้าเพิ่มเติมและส่งงานตามกำหนด', 'นักเรียนสะท้อนผลการเรียนรู้ของตนเองได้'],
+       p: ['นักเรียนบางคนส่งงานไม่ตรงเวลา', 'นักเรียนยังต้องอาศัยครูคอยกำกับ'],
+       s: ['ให้นักเรียนตั้งเป้าหมายและบันทึกความก้าวหน้าของตนเอง', 'ติดตามงานค้างและให้กำลังใจรายบุคคล'] },
+};
+const IND_PART = { r: '1. ผลการเรียนรู้', p: '2. ปัญหาและอุปสรรค', s: '3. แนวทางแก้ไข' };
 const TAUGHT = { plan: 'สอนได้ตามแผน', not: 'สอนไม่ได้ตามแผน', none: 'ไม่มีการเรียนการสอน' };
 const REASONS = { not: ['เวลาไม่พอ', 'นักเรียนร่วมกิจกรรมของโรงเรียน', 'อุปกรณ์/สื่อไม่พร้อม', 'ต้องทบทวนเนื้อหาเดิม'],
                   none: ['กิจกรรมของโรงเรียน', 'สอบกลางภาค', 'สอบปลายภาค', 'นักเรียนไปทัศนศึกษา/แข่งขัน'] };
@@ -293,9 +332,9 @@ async function loadWeek() {
   $('btnPending').innerHTML = `<i class="bi bi-exclamation-circle me-1"></i>ค้าง ${w.pending_count} ครั้ง`;
   const pk = LINK ? `&k=${LINK}` : '';
   $('printMenu').innerHTML =
-    `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&start=${w.start}${tq()}${pk}"><i class="bi bi-file-text me-2"></i>สัปดาห์นี้ (แบบฟอร์มคาบละหน้า)</a></li>
+    `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&start=${w.start}${tq()}${pk}"><i class="bi bi-file-text me-2"></i>สัปดาห์นี้ (แบบ 8 ตัวชี้วัด รายคาบ)</a></li>
      <li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&table=1&start=${w.start}${tq()}${pk}"><i class="bi bi-table me-2"></i>สัปดาห์นี้ (ตารางสรุปแนวนอน)</a></li>
-     ${w.lessons.some(l => l.picked) ? '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">เล่มรายวิชาทั้งภาคเรียน (คาบละหน้า แนบท้ายแผน)</h6></li>' : ''}` +
+     ${w.lessons.some(l => l.picked) ? '<li><hr class="dropdown-divider"></li><li><h6 class="dropdown-header">เล่มรายวิชาทั้งภาคเรียน (รายคาบ แนบท้ายแผน)</h6></li>' : ''}` +
     w.lessons.filter(l => l.picked).map(l => `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=lesson&lesson_id=${l.id}${tq()}${pk}">${esc(l.code)} ${esc(l.class_label)}</a></li>`).join('');
   const np = w.lessons.filter(l => l.picked).length;
   $('btnPicks').innerHTML = `<i class="bi bi-ui-checks me-1"></i>รายวิชาที่บันทึก ${np}/${w.lessons.length}`;
@@ -394,7 +433,19 @@ async function openLog(date, lessonId, pf) {
           คน <span class="text-muted" id="pct_${k}"></span>
           ${ro ? '' : `<button type="button" class="chip" onclick="allPass('${k}')">ทุกคน</button>`}</div>
       </div>
-      <textarea class="form-control form-control-sm" id="f_${k}_text" rows="2" maxlength="600" placeholder="${ph}" ${dis}>${esc(L[k + '_text'] || '')}</textarea></div>`;
+      <textarea class="form-control form-control-sm" id="f_${k}_text" rows="2" maxlength="600" placeholder="${ph}" ${dis}>${esc(L[k + '_text'] || '')}</textarea>
+      <input class="form-control form-control-sm mt-1" id="f_${k}_evid" maxlength="300" placeholder="หลักฐาน / เครื่องมือที่ใช้ประเมิน เช่น ใบงาน แบบสังเกต" value="${esc(L[k + '_evid'] || '')}" ${dis}>
+      ${ro ? '' : `<div class="tips">${(EVID[k] || []).map(t => `<button type="button" class="chip" onclick="addTo('f_${k}_evid',this,' / ')">${esc(t)}</button>`).join('')}</div>`}</div>`;
+  const ind = L.ind || {};
+  const indBox = (i, name) => {
+    const v = ind[i] || {}, n = ['r', 'p', 's'].filter(x => v[x]).length;
+    return `<details class="ind" id="ind_${i}"><summary><span class="no">${i}</span><span>${esc(name)}</span>
+      <span class="cnt small ${n === 3 ? 'text-success' : 'text-muted'}" id="indc_${i}">${n}/3</span></summary><div class="body">
+      ${['r', 'p', 's'].map(x => `<label for="f_ind${i}${x}">${IND_PART[x]}</label>
+        <textarea class="form-control form-control-sm" id="f_ind${i}${x}" rows="2" maxlength="800" oninput="indCount(${i})" ${dis}>${esc(v[x] || '')}</textarea>
+        ${ro ? '' : `<div class="tips">${IND_TIPS[i][x].map(t => `<button type="button" class="chip" onclick="addTo('f_ind${i}${x}',this);indCount(${i})">${esc(t)}</button>`).join('')}</div>`}`).join('')}
+      </div></details>`;
+  };
   $('mBody').innerHTML = `
     ${d.locked ? '<div class="alert alert-secondary py-2"><i class="bi bi-lock me-1"></i>ฝ่ายวิชาการรับทราบสัปดาห์นี้แล้ว จึงแก้ไขไม่ได้</div>' : ''}
     ${s.holiday && s.holiday.type !== 'makeup' ? `<div class="alert alert-info py-2">วันนี้มี${s.holiday.type === 'exam' ? 'การสอบ' : 'กิจกรรม'}: ${esc(s.holiday.name)}</div>` : ''}
@@ -422,27 +473,28 @@ async function openLog(date, lessonId, pf) {
       <div class="d-flex flex-wrap gap-3 align-items-center mb-2 small">
         <div class="d-flex align-items-center gap-1">นักเรียนทั้งหมด
           <input type="number" min="0" inputmode="numeric" class="form-control form-control-sm" style="width:5.2rem" id="f_total" value="${total}" oninput="calcPct()" ${dis}> คน</div>
-        <div class="d-flex align-items-center gap-1">มาเรียน
+        <div class="d-flex align-items-center gap-1">เข้าเรียน
           <input type="number" min="0" inputmode="numeric" class="form-control form-control-sm" style="width:5.2rem" id="f_present" value="${present}" ${dis}> คน</div>
         ${!d.log && pre.present != null ? '<span class="text-muted">(จำนวนมาเรียนจากการเช็กชื่อวันนั้น แก้ได้)</span>' : ''}
       </div>
-      ${kpa('k', 'ด้านความรู้ (K)', 'นักเรียนมีความรู้ความเข้าใจเรื่อง…')}
-      ${kpa('p', 'ด้านทักษะกระบวนการ (P)', 'นักเรียนมีทักษะ…')}
-      ${kpa('a', 'ด้านคุณลักษณะอันพึงประสงค์ (A)', 'นักเรียนมี…')}
+      <div class="small text-muted mb-1">บันทึกผลตามจุดประสงค์การเรียนรู้แต่ละข้อ (ไม่ผ่าน = นักเรียนทั้งหมด − ผ่าน) พร้อมหลักฐานที่ใช้ประเมิน</div>
+      ${kpa('k', 'จุดประสงค์ด้านความรู้ (K)', 'นักเรียนอธิบาย…ได้')}
+      ${kpa('p', 'จุดประสงค์ด้านทักษะกระบวนการ (P)', 'นักเรียนปฏิบัติ…ได้')}
+      ${kpa('a', 'จุดประสงค์ด้านคุณลักษณะอันพึงประสงค์ (A)', 'นักเรียนมีความรับผิดชอบ…')}
+
+      <div class="sec">สรุปผลการเรียนรู้โดยรวม</div>
+      <label class="form-label small mb-1">ผู้เรียนที่บรรลุตามจุดประสงค์</label>
+      <div class="input-group input-group-sm mb-2"><textarea class="form-control" id="f_achieved" rows="1" maxlength="800" ${dis}>${esc(L.achieved || '')}</textarea>
+        ${ro ? '' : '<button type="button" class="btn btn-outline-secondary" onclick="autoAchieved()" title="คำนวณจากตาราง K P A">คำนวณ</button>'}</div>
+      <label class="form-label small mb-1">ผู้เรียนที่ยังไม่บรรลุตามจุดประสงค์ (ระบุจำนวนและสาเหตุเบื้องต้น)</label>
+      <textarea class="form-control mb-2" id="f_not_achieved" rows="2" maxlength="800" placeholder="เช่น 2 คน เนื่องจากขาดเรียน / ทำงานไม่เสร็จ" ${dis}>${esc(L.not_achieved || '')}</textarea>
+      <label class="form-label small mb-1">ผู้เรียนที่ต้องได้รับการดูแลเป็นพิเศษ (เรียนรู้ช้า, เก่ง, มีความต้องการพิเศษ)</label>
+      <textarea class="form-control" id="f_special" rows="2" maxlength="800" placeholder="เช่น เรียนรู้ช้า 1 คน (ชื่อเล่น…) ให้เพื่อนช่วยเพื่อน · เก่ง 2 คน มอบงานท้าทายเพิ่ม" ${dis}>${esc(L.special || '')}</textarea>
+
+      <div class="sec d-flex align-items-center gap-2">ผลการจัดการเรียนรู้ตาม 8 ตัวชี้วัด
+        <span class="small text-muted fw-normal">ไม่บังคับ — แตะข้อความสำเร็จรูปแล้วแก้ให้ตรงกับคาบนี้ · ช่องว่างพิมพ์เป็น "–"</span></div>
+      ${(META.indicators || []).map((n, i) => indBox(i + 1, n)).join('')}
     </div>
-
-    <div class="sec">3. ปัญหาและอุปสรรค</div>
-    ${META.problems.map(([k, v]) => `<div class="form-check">
-      <input class="form-check-input" type="checkbox" id="pb_${k}" value="${k}" ${(L.problems || []).includes(k) ? 'checked' : ''} ${dis}>
-      <label class="form-check-label" for="pb_${k}">${esc(v)}</label></div>`).join('')}
-    <textarea class="form-control mt-2" id="f_problem_other" rows="2" maxlength="600" placeholder="อื่น ๆ (ถ้ามี)" ${dis}>${esc(L.problem_other || '')}</textarea>
-
-    <div class="sec">4. ข้อเสนอแนะ / แนวทางแก้ไข</div>
-    <label class="form-label small mb-1">ควรปรับแผน เรื่อง</label>
-    <textarea class="form-control mb-2" id="f_improve" rows="2" maxlength="600" ${dis}>${esc(L.improve || '')}</textarea>
-    <label class="form-label small mb-1">แนวทางแก้ไขนักเรียนที่ไม่ผ่านการประเมิน</label>
-    <textarea class="form-control" id="f_remedy" rows="2" maxlength="600" ${dis}>${esc(L.remedy || '')}</textarea>
-    <div class="form-text">เว้นว่างทั้งสองช่อง = ไม่มีข้อเสนอแนะ</div>
     ${d.log ? `<div class="small text-muted mt-3">บันทึกโดย ${kru(esc(L.teacher_name))}</div>` : ''}`;
   $('mFoot').innerHTML = ro
     ? '<button class="btn btn-secondary" data-bs-dismiss="modal">ปิด</button>'
@@ -461,12 +513,27 @@ function taughtChanged() {
   $('reasonChips').innerHTML = CUR.can_edit ? (REASONS[t] || []).map(r => `<button type="button" class="chip" onclick="addReason(this)">${esc(r)}</button>`).join('') : '';
   if (t === 'none' && CUR.can_edit && !$('f_reason').value && CUR.session.holiday) $('f_reason').value = CUR.session.holiday.name;
 }
+const EVID = { k: ['ใบงาน', 'แบบทดสอบ', 'การตอบคำถาม', 'ผลคะแนนในเกม/แบบฝึก'], p: ['แบบประเมินการปฏิบัติ', 'ชิ้นงาน', 'แบบสังเกตพฤติกรรม'],
+               a: ['แบบสังเกตพฤติกรรม', 'แบบประเมินคุณลักษณะ', 'การส่งงานตรงเวลา'] };
+function addTo(id, b, sep = ' ') { const f = $(id); const t = b.textContent; f.value = f.value.trim() ? f.value.trim() + sep + t : t; f.focus(); }
+function indCount(i) {
+  const n = ['r', 'p', 's'].filter(x => $(`f_ind${i}${x}`).value.trim()).length, c = $('indc_' + i);
+  c.textContent = `${n}/3`; c.className = `cnt small ${n === 3 ? 'text-success' : 'text-muted'}`;
+}
+function autoAchieved() {
+  const total = Number($('f_total').value);
+  const ps = ['k', 'p', 'a'].map(k => $(`f_${k}_pass`).value).filter(v => v !== '').map(Number);
+  if (!total || !ps.length) { showToast('ใส่จำนวนนักเรียนทั้งหมดและจำนวนผ่านในตารางก่อน', 'warning'); return; }
+  const n = Math.min(...ps);
+  $('f_achieved').value = `ผ่านครบทุกจุดประสงค์ ${n} คน จาก ${total} คน คิดเป็นร้อยละ ${pctOf(n, total)}`;
+  if (n < total && !$('f_not_achieved').value.trim()) $('f_not_achieved').value = `${total - n} คน เนื่องจาก `;
+}
 function addReason(b) { const f = $('f_reason'); f.value = f.value ? f.value + ' ' + b.textContent : b.textContent; f.focus(); }
 function calcPct() {
   const total = Number($('f_total').value);
   for (const k of ['k', 'p', 'a']) {
     const v = $(`f_${k}_pass`).value;
-    $(`pct_${k}`).textContent = v !== '' && total ? `(${pctOf(Number(v), total)}%)` : '';
+    $(`pct_${k}`).textContent = v !== '' && total ? `(${pctOf(Number(v), total)}%) · ไม่ผ่าน ${Math.max(0, total - Number(v))} คน` : '';
   }
 }
 function allPass(k) {
@@ -476,16 +543,23 @@ function allPass(k) {
 }
 function copyPrev() {
   const p = CUR.prefill.prev;
-  for (const f of ['unit', 'plan_no', 'topic', 'k_text', 'p_text', 'a_text']) if (!$('f_' + f).value) $('f_' + f).value = p[f] || '';
-  showToast('คัดลอกหน่วย แผน เรื่อง และข้อความ K P A จากครั้งก่อนแล้ว — ตรวจแก้ให้ตรงกับครั้งนี้');
+  for (const f of ['unit', 'plan_no', 'topic', 'k_text', 'p_text', 'a_text', 'k_evid', 'p_evid', 'a_evid'])
+    if (!$('f_' + f).value) $('f_' + f).value = p[f] || '';
+  const ind = p.ind || {};
+  (META.indicators || []).forEach((_, j) => { const i = j + 1;
+    for (const x of ['r', 's']) if (!$(`f_ind${i}${x}`).value && ind[i]?.[x]) $(`f_ind${i}${x}`).value = ind[i][x];
+    indCount(i); });
+  showToast('คัดลอกหน่วย แผน เรื่อง จุดประสงค์ หลักฐาน และ 8 ตัวชี้วัด (ผลการเรียนรู้/แนวทางแก้ไข) จากครั้งก่อนแล้ว — ตรวจแก้ให้ตรงกับครั้งนี้');
 }
 
 async function saveLog() {
   const s = CUR.session, v = id => $('f_' + id).value.trim();
-  const body = { date: s.date, lesson_id: s.lesson_id, pf: s.pf, taught: taughtVal(),
-    problems: META.problems.map(([k]) => k).filter(k => $('pb_' + k).checked) };
+  const ind = {};
+  (META.indicators || []).forEach((_, j) => { const i = j + 1;
+    ind[i] = { r: v(`ind${i}r`), p: v(`ind${i}p`), s: v(`ind${i}s`) }; });
+  const body = { date: s.date, lesson_id: s.lesson_id, pf: s.pf, taught: taughtVal(), ind };
   for (const f of ['unit', 'plan_no', 'topic', 'reason', 'total', 'present', 'k_text', 'k_pass', 'p_text', 'p_pass', 'a_text', 'a_pass',
-                   'problem_other', 'improve', 'remedy']) body[f] = v(f);
+                   'k_evid', 'p_evid', 'a_evid', 'achieved', 'not_achieved', 'special']) body[f] = v(f);
   $('btnSave').disabled = true;
   try {
     const r = await api('/api/tl/log', { method: 'PUT', body: JSON.stringify(body) });
@@ -565,12 +639,13 @@ async function loadSummary() {
         ${s.weeks.map(w => `<td>${cell(t, w)}</td>`).join('')}</tr>`).join('')}</tbody>
     </table></div></div>
     <div class="row g-3">
-      <div class="col-lg-6"><div class="card h-100"><div class="card-header">ปัญหาและอุปสรรคที่พบ (จาก ${T.logs} บันทึก)</div><div class="card-body">
+      <div class="col-lg-6"><div class="card h-100"><div class="card-header">ตัวชี้วัดที่ครูระบุปัญหาและอุปสรรค (จาก ${T.logs} บันทึก)</div><div class="card-body">
+        ${s.kpa ? `<div class="small mb-2">ร้อยละผู้เรียนผ่านจุดประสงค์ (รวมทุกบันทึก): <b>K ${s.kpa.k ?? '–'}</b> · <b>P ${s.kpa.p ?? '–'}</b> · <b>A ${s.kpa.a ?? '–'}</b></div>` : ''}
         ${s.problems.map(p => `<div class="mb-2"><div class="d-flex justify-content-between small"><span>${esc(p.label)}</span><b>${p.count}</b></div>
           <div class="bar" style="width:${p.count * 100 / maxP}%"></div></div>`).join('')}</div></div></div>
       ${notes('สอนไม่ได้ตามแผน / ไม่มีการเรียนการสอน', s.notplan, x => `<b>${x.taught === 'none' ? 'ไม่มีการเรียนการสอน' : 'สอนไม่ได้ตามแผน'}:</b> ${esc(x.text)}`)}
-      ${notes('ปัญหาอื่น ๆ ที่ครูบันทึก', s.others, x => esc(x.text))}
-      ${notes('ข้อเสนอให้ปรับปรุงแผน', s.improves, x => esc(x.text))}
+      ${notes('ปัญหาและแนวทางแก้ไขรายตัวชี้วัด', s.others, x => `<b>ตัวชี้วัดที่ ${x.ind}:</b> ${esc(x.text)}${x.fix ? `<br><span class="text-success">แก้ไข: ${esc(x.fix)}</span>` : ''}`)}
+      ${notes('ผู้เรียนที่ยังไม่บรรลุ / ต้องดูแลเป็นพิเศษ', s.improves, x => [x.not_achieved && '<b>ยังไม่บรรลุ:</b> ' + esc(x.not_achieved), x.text && '<b>ดูแลพิเศษ:</b> ' + esc(x.text)].filter(Boolean).join('<br>'))}
     </div>`;
 }
 
