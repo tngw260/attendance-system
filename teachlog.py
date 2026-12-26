@@ -593,7 +593,11 @@ def init(app, get_db, login_required, current_user, get_settings):
             prev = con.execute('SELECT * FROM tl_logs WHERE lesson_id=? AND date<? ORDER BY date DESC, period_from DESC LIMIT 1',
                                (x['lesson_id'], x['date'])).fetchone()
             if prev and prev['total']:
-                total = prev['total']                 # ห้องที่แยกสาย: ใช้จำนวนที่ครูกรอกครั้งก่อน
+                # ห้องที่แยกสาย: ใช้จำนวนที่ครูกรอกครั้งก่อน · จำนวนมาเรียนจากการเช็กชื่อเป็นของทั้งห้อง ใช้กับเฉพาะสายไม่ได้
+                # (เคยเติม "ทั้งหมด 6 เข้าเรียน 14" แล้วบันทึกไม่ผ่าน) → เว้นว่างให้ครูกรอก
+                if present is not None and (present > prev['total'] or (x['track'] and prev['total'] != total)):
+                    present = None
+                total = prev['total']
             can = tid in x['teachers'] and tid == g.tl['tid'] and x['date'] <= today() and not locked(con, tid, x['date'])
         return jsonify(session=x, log=log_dict(log) if log else None, can_edit=can,
                        locked=bool(log) and not can and tid in x['teachers'] and x['date'] <= today(),
