@@ -109,7 +109,8 @@
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const P = new URLSearchParams(location.search);
 const KEY = P.get('k') || '';
-const api = url => apiFetch(url, KEY ? { headers: { 'X-TL-Key': KEY } } : {});
+const AS = P.get('as') || '';                       // บัญชีรวมครูที่ปรึกษา: ครูที่เลือกไว้ในหน้าบันทึก
+const api = url => apiFetch(url, KEY ? { headers: { 'X-TL-Key': KEY } } : AS ? { headers: { 'X-TL-As': AS } } : {});
 const DAYS_TH = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];

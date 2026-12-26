@@ -95,6 +95,10 @@
       <label class="form-label small mb-1">ครูผู้สอน</label>
       <select class="form-select" id="teacher" onchange="loadWeek()"></select>
     </div>
+    <div id="asWrap" hidden>
+      <label class="form-label small mb-1" for="asSel">ฉันคือ (ครูที่ปรึกษา)</label>
+      <select class="form-select" id="asSel" onchange="pickAs()"></select>
+    </div>
     <div class="ms-auto text-end small text-muted" id="termLabel"></div>
   </div>
 
@@ -225,7 +229,12 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
 // เข้าทางลิงก์ส่วนตัว /tl/<รหัส> → ไม่ต้องล็อกอิน เห็นเฉพาะของครูคนนั้น
 const LINK = (location.pathname.match(/^\/tl\/([\w-]{10,64})$/) || [])[1] || '';
-const api = (url, opt = {}) => apiFetch(url, LINK ? { ...opt, headers: { ...(opt.headers || {}), 'X-TL-Key': LINK } } : opt);
+// บัญชีรวมครูที่ปรึกษา → เลือกว่าเป็นใคร (AS = รหัสครูที่เลือก)
+let AS = '';
+const api = (url, opt = {}) => {
+  const h = LINK ? { 'X-TL-Key': LINK } : AS ? { 'X-TL-As': AS } : null;
+  return apiFetch(url, h ? { ...opt, headers: { ...(opt.headers || {}), ...h } } : opt);
+};
 const DAYS_TH = ['', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์', 'อาทิตย์'];
 const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
 const dShort = s => { const [y, m, d] = s.split('-').map(Number); return `${d} ${MON[m - 1]} ${String(y + 543).slice(2)}`; };
@@ -284,6 +293,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (META.me.tid && META.teachers.some(t => t.id === META.me.tid)) $('teacher').value = META.me.tid;
     $('range').innerHTML = '<option value="">ทั้งภาคเรียน (ถึงวันนี้)</option>' +
       META.weeks.filter(w => w.start <= META.today).map(w => `<option value="${w.start}|${w.end}">สัปดาห์ที่ ${w.no} (${dShort(w.start)} – ${dShort(addDays(w.start, 4))})</option>`).join('');
+  } else if ((META.me.choices || []).length) {
+    let saved = ''; try { saved = localStorage.getItem('tl.as.' + META.me.uid) || ''; } catch {}
+    if (!META.me.choices.some(c => String(c.id) === saved)) saved = String(META.me.tid || '');
+    $('asWrap').hidden = false;
+    $('asSel').innerHTML = '<option value="">— เลือกชื่อตัวเอง —</option>' +
+      META.me.choices.map(c => `<option value="${c.id}">${kru(esc(c.name))}</option>`).join('');
+    $('asSel').value = saved;
+    return pickAs();
   } else if (!META.me.tid) {
     return fail('บัญชีนี้ยังไม่ได้ผูกกับครูในตารางสอน — แจ้งแอดมินให้ผูกบัญชี หรือขอลิงก์ส่วนตัวจากฝ่ายวิชาการ');
   }
@@ -292,6 +309,20 @@ document.addEventListener('DOMContentLoaded', async () => {
   goToday(p.get('week'));
   if (p.get('tab') === 'sum' && META.me.manage) setTab('sum');
 });
+
+async function pickAs() {
+  AS = $('asSel').value;
+  if (!AS) {
+    $('viewLog').hidden = true;
+    $('alertBox').innerHTML = '<div class="alert alert-info"><i class="bi bi-person-check me-1"></i>บัญชีนี้ใช้ร่วมกันหลายคน เลือกชื่อตัวเองในช่อง "ฉันคือ" ก่อน เพื่อบันทึกหลังสอนของตัวเอง</div>';
+    return;
+  }
+  try { localStorage.setItem('tl.as.' + META.me.uid, AS); } catch {}
+  try { META = await api('/api/tl/me'); }
+  catch (e) { showToast(e.message, 'danger'); return; }
+  $('alertBox').innerHTML = ''; $('viewLog').hidden = false;
+  goToday(WEEK ? $('week').value : new URLSearchParams(location.search).get('week'));   // สลับชื่อ = อยู่สัปดาห์เดิม
+}
 
 function fail(msg) {
   $('topbar').classList.add('d-none'); $('viewLog').hidden = true;
@@ -330,7 +361,7 @@ async function loadWeek() {
   $('progBar').style.width = (st.percent || 0) + '%';
   $('btnPending').hidden = !w.pending_count;
   $('btnPending').innerHTML = `<i class="bi bi-exclamation-circle me-1"></i>ค้าง ${w.pending_count} ครั้ง`;
-  const pk = LINK ? `&k=${LINK}` : '';
+  const pk = LINK ? `&k=${LINK}` : AS ? `&as=${AS}` : '';
   $('printMenu').innerHTML =
     `<li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&start=${w.start}${tq()}${pk}"><i class="bi bi-file-text me-2"></i>สัปดาห์นี้ (แบบ 8 ตัวชี้วัด รายคาบ)</a></li>
      <li><a class="dropdown-item" target="_blank" href="/tl-print.html?doc=week&table=1&start=${w.start}${tq()}${pk}"><i class="bi bi-table me-2"></i>สัปดาห์นี้ (ตารางสรุปแนวนอน)</a></li>

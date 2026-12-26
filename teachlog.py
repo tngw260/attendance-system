@@ -32,7 +32,7 @@ import json
 import re
 import secrets
 
-from timetable import DATE_RE, jl, kru, term_dates, tt_day
+from timetable import DATE_RE, bare_name, jl, kru, term_dates, tt_day
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS tl_logs (
@@ -301,7 +301,33 @@ def init(app, get_db, login_required, current_user, get_settings):
         with get_db() as con:
             return bool(con.execute('SELECT 1 FROM tt_editors WHERE user_id=?', (u['id'],)).fetchone())
 
-    # ── ตัวตน: บัญชีที่ล็อกอิน หรือ ลิงก์ส่วนตัว (หัว X-TL-Key) ─────────────
+    def advisor_choices(con, u, linked):
+        """บัญชีรวม "ครูที่ปรึกษา ม.X" → ครูที่ปรึกษาของชั้นนั้น ให้เลือกว่าเป็นใคร [{id, name}]
+        บัญชีส่วนตัว (ชื่อบัญชีตรงกับครูที่ผูกไว้) หรือบัญชีที่ไม่ได้กำหนดห้อง = ไม่มีให้เลือก"""
+        if u['role'] != 'teacher' or not u.get('assigned_level'):
+            return []
+        if linked and bare_name(u['full_name']) == bare_name(linked['name']):
+            return []
+        try:
+            from classlist import DEFAULT_ADVISORS
+        except ImportError:
+            DEFAULT_ADVISORS = {}
+        saved = jl(get_settings().get('class_advisors'), {})
+        text = ''
+        for cls in sorted(set(saved) | set(DEFAULT_ADVISORS)):
+            level, _, room = cls.partition('/')
+            if level != str(u['assigned_level']) or (u.get('assigned_room') and room != str(u['assigned_room'])):
+                continue
+            t = saved.get(cls) or DEFAULT_ADVISORS.get(cls, '')
+            if 'ครูคหกรรม' in t:                      # ค่าเดิมก่อนมีชื่อครูคหกรรม (ม.3)
+                t = DEFAULT_ADVISORS.get(cls, t)
+            text += ' ' + t
+        text = re.sub(r'\s+', ' ', text) + ' '       # จับคู่ด้วยชื่อจริง (นามสกุลอาจสะกดต่างกัน เช่น พรมขอม/พรหมขอม)
+        return [dict(id=r['id'], name=r['name']) for r in con.execute(
+            'SELECT id, name FROM tt_teachers WHERE active=1 ORDER BY sort_order, id')
+            if bare_name(r['name']) and bare_name(r['name']).split()[0] + ' ' in text]
+
+    # ── ตัวตน: บัญชีที่ล็อกอิน (บัญชีรวมครูที่ปรึกษาเลือกชื่อด้วยหัว X-TL-As) หรือ ลิงก์ส่วนตัว (หัว X-TL-Key) ──
     def who():
         """→ (ตัวตน, ข้อผิดพลาด) · ตัวตน = dict(tid, name, manage, link)"""
         key = request.headers.get('X-TL-Key', '')
@@ -317,8 +343,13 @@ def init(app, get_db, login_required, current_user, get_settings):
             return None, (jsonify(error='unauthorized'), 401)
         with get_db() as con:
             me = con.execute('SELECT id, name FROM tt_teachers WHERE user_id=?', (u['id'],)).fetchone()
-        return dict(tid=me['id'] if me else None, name=me['name'] if me else u['full_name'], manage=can_manage(u),
-                    link=False, user=u['full_name']), None
+            manage = can_manage(u)
+            choices = [] if manage else advisor_choices(con, u, me)
+        if choices:
+            pick = request.headers.get('X-TL-As', '')
+            me = next((c for c in choices if str(c['id']) == pick), me)
+        return dict(tid=me['id'] if me else None, name=me['name'] if me else u['full_name'], manage=manage,
+                    link=False, user=u['full_name'], uid=u['id'], choices=choices), None
 
     def ident(fn):
         from functools import wraps
@@ -341,7 +372,7 @@ def init(app, get_db, login_required, current_user, get_settings):
         except (TypeError, ValueError):
             return None, bad('ระบุครูไม่ถูกต้อง')
         if not tid:
-            return None, bad('บัญชีนี้ยังไม่ได้ผูกกับครูในตารางสอน', 404)
+            return None, bad('เลือกชื่อครูที่ปรึกษาในช่อง "ฉันคือ" ก่อน' if me.get('choices') else 'บัญชีนี้ยังไม่ได้ผูกกับครูในตารางสอน', 404)
         if tid != me['tid'] and not me['manage']:
             return None, bad('ดูได้เฉพาะบันทึกของตัวเอง', 403)
         return tid, None
